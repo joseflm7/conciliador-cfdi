@@ -114,10 +114,35 @@ def generar_excel(resultado: dict) -> bytes:
         ("Archivo", "archivo"), ("Fecha", "fecha"), ("Folio", "folio"), ("Tipo", "tipo"), ("Recibida/Emitida", "direccion"),
         ("RFC emisor", "emisor_rfc"), ("Emisor", "emisor"), ("RFC receptor", "receptor_rfc"), ("Receptor", "receptor"),
         ("Subtotal", "subtotal"), ("IVA", "iva"), ("Retenciones", "retenciones"), ("Total", "total"), ("Moneda", "moneda"),
-        ("Total MXN", "total_mxn"), ("Método de pago", "metodo_pago"), ("Versión", "version"),
+        ("Total MXN", "total_mxn"), ("Método de pago", "metodo_pago_nombre"), ("Forma de pago", "forma_pago_nombre"),
+        ("Uso del CFDI", "uso_cfdi"), ("Partidas", "num_conceptos"), ("Categorías", "categorias_texto"), ("Versión", "version"),
         ("Validación", "validacion"), ("Conciliación", "conciliacion"), ("UUID", "uuid"),
     ], resultado["facturas"], "Facturas", monedas={"subtotal", "iva", "retenciones", "total", "total_mxn"},
-        anchos={"archivo": 30, "emisor": 34, "receptor": 34, "uuid": 38}, color_col="validacion")
+        anchos={"archivo": 30, "emisor": 34, "receptor": 34, "uuid": 38, "metodo_pago_nombre": 30,
+                "forma_pago_nombre": 30, "uso_cfdi": 30, "categorias_texto": 44}, color_col="validacion")
+
+    # Una fila por cada partida (concepto) de cada factura
+    filas_conc = []
+    for f in resultado["facturas"]:
+        for c in f.get("conceptos", []):
+            filas_conc.append({
+                "fecha": f["fecha"], "folio": f["folio"], "direccion": f["direccion"],
+                "contraparte": f["emisor"] if f["direccion"] == "Recibida" else f["receptor"],
+                "categoria": c["categoria"], "clave": c["clave"], "descripcion": c["descripcion"],
+                "cantidad": c["cantidad"], "unidad": c["unidad"] or c["clave_unidad"],
+                "valor_unitario": c["valor_unitario"], "importe": c["importe"], "descuento": c["descuento"],
+                "iva": c["iva"], "moneda": f["moneda"], "neto_mxn": c["neto_mxn"], "uuid": f["uuid"],
+            })
+    if filas_conc:
+        ws_c = _hoja_tabla(wb, "Conceptos", [
+            ("Fecha", "fecha"), ("Folio", "folio"), ("Recibida/Emitida", "direccion"), ("Proveedor / cliente", "contraparte"),
+            ("Categoría", "categoria"), ("Clave SAT", "clave"), ("Descripción", "descripcion"), ("Cantidad", "cantidad"),
+            ("Unidad", "unidad"), ("Valor unitario", "valor_unitario"), ("Importe", "importe"), ("Descuento", "descuento"),
+            ("IVA", "iva"), ("Moneda", "moneda"), ("Importe neto MXN", "neto_mxn"), ("UUID", "uuid"),
+        ], filas_conc, "Conceptos", monedas={"valor_unitario", "importe", "descuento", "iva", "neto_mxn"},
+            anchos={"contraparte": 34, "categoria": 30, "descripcion": 48, "uuid": 38, "clave": 12})
+        for celda in ws_c["H"][1:]:
+            celda.number_format = "#,##0.##"
 
     _hoja_tabla(wb, "Errores y advertencias", [
         ("Nivel", "nivel"), ("Archivo", "archivo"), ("Código", "codigo"), ("Qué pasa", "mensaje"), ("UUID", "uuid"),
@@ -150,6 +175,24 @@ def generar_excel(resultado: dict) -> bytes:
                 resultado["por_proveedor"], "PorProveedor", monedas={"total"}, anchos={"nombre": 40, "rfc": 16})
     _hoja_tabla(wb, "Por cliente", [("Cliente", "nombre"), ("RFC", "rfc"), ("Facturas", "facturas"), ("Total", "total")],
                 resultado["por_cliente"], "PorCliente", monedas={"total"}, anchos={"nombre": 40, "rfc": 16})
+
+    cats = resultado.get("por_categoria") or []
+    if cats:
+        ws_k = _hoja_tabla(wb, "Por categoría", [
+            ("Categoría", "categoria"), ("Gastos (sin IVA)", "gastos"), ("Ventas (sin IVA)", "ventas"),
+            ("Partidas", "conceptos"), ("Facturas", "facturas"),
+        ], cats, "PorCategoria", monedas={"gastos", "ventas"}, anchos={"categoria": 40, "gastos": 18, "ventas": 18})
+        con_gasto = [c for c in cats if c["gastos"] > 0]
+        if len(con_gasto) > 1:
+            g = BarChart()
+            g.type = "bar"
+            g.title = "Gastos por categoría (sin IVA)"
+            g.x_axis.numFmt = '"$"#,##0'
+            g.legend = None
+            g.height, g.width = 9, 18
+            g.add_data(Reference(ws_k, min_col=2, min_row=1, max_row=len(cats) + 1), titles_from_data=True)
+            g.set_categories(Reference(ws_k, min_col=1, min_row=2, max_row=len(cats) + 1))
+            ws_k.add_chart(g, "H2")
 
     salida = io.BytesIO()
     wb.save(salida)
