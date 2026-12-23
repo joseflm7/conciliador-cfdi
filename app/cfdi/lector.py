@@ -42,6 +42,8 @@ def _local(tag) -> str:
 
 
 def _hijo(nodo, nombre):
+    if nodo is None:
+        return None
     for h in nodo:
         if _local(h.tag) == nombre:
             return h
@@ -92,13 +94,22 @@ def leer_xml(contenido: bytes, archivo: str = "") -> Factura:
 
     conceptos = []
     for c in _hijos(_hijo(raiz, "Conceptos"), "Concepto"):
+        imp_c = _hijo(c, "Impuestos")
+        iva_c = sum((_dec(t.get("Importe")) for t in _hijos(_hijo(imp_c, "Traslados"), "Traslado")
+                     if t.get("Impuesto") == IMPUESTO_IVA and t.get("TipoFactor") != "Exento"), Decimal("0"))
+        ret_c = sum((_dec(r.get("Importe")) for r in _hijos(_hijo(imp_c, "Retenciones"), "Retencion")), Decimal("0"))
         conceptos.append(Concepto(
-            descripcion=c.get("Descripcion", ""),
+            descripcion=c.get("Descripcion", "").strip(),
             cantidad=_dec(c.get("Cantidad"), "1"),
             valor_unitario=_dec(c.get("ValorUnitario")),
             importe=_dec(c.get("Importe")),
             descuento=_dec(c.get("Descuento")),
             clave_prod_serv=c.get("ClaveProdServ", ""),
+            clave_unidad=c.get("ClaveUnidad", ""),
+            unidad=c.get("Unidad", ""),
+            no_identificacion=c.get("NoIdentificacion", ""),
+            iva=iva_c,
+            retenciones=ret_c,
         ))
 
     # Impuestos a nivel comprobante (son los que cuadran contra el total)
@@ -155,6 +166,10 @@ def leer_xml(contenido: bytes, archivo: str = "") -> Factura:
         total_retenciones_declarado=tot_ret,
         conceptos=conceptos,
         fecha_timbrado=fecha_timbrado,
+        lugar_expedicion=a.get("LugarExpedicion", ""),
+        emisor_regimen=emisor.get("RegimenFiscal", ""),
+        receptor_regimen=receptor.get("RegimenFiscalReceptor", ""),
+        condiciones_pago=a.get("CondicionesDePago", ""),
     )
 
 

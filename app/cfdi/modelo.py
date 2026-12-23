@@ -14,6 +14,11 @@ class Concepto:
     importe: Decimal
     descuento: Decimal = Decimal("0")
     clave_prod_serv: str = ""
+    clave_unidad: str = ""
+    unidad: str = ""
+    no_identificacion: str = ""
+    iva: Decimal = Decimal("0")
+    retenciones: Decimal = Decimal("0")
 
 
 @dataclass
@@ -44,6 +49,10 @@ class Factura:
     total_retenciones_declarado: Decimal | None
     conceptos: list[Concepto] = field(default_factory=list)
     fecha_timbrado: datetime | None = None
+    lugar_expedicion: str = ""
+    emisor_regimen: str = ""
+    receptor_regimen: str = ""
+    condiciones_pago: str = ""
 
     @property
     def total_mxn(self) -> Decimal:
