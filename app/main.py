@@ -9,17 +9,20 @@ import io
 import os
 import zipfile
 from pathlib import Path
+from urllib.parse import quote
 
 from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
 
 from . import db
 from .analisis import analizar
 from .banco.lector import ErrorBanco
 from .cfdi.lector import expandir_archivos
-from .organizador import MODOS, emparejar_pdfs, organizar
-from .reportes.excel import generar_excel
+from .organizador import MODOS, emparejar_pdfs, limpio, organizar
+from .reportes.excel import generar_excel, generar_excel_facturas
+from .reportes.pdf import generar_pdf
 
 RAIZ = Path(__file__).resolve().parent.parent
 WEB = Path(__file__).resolve().parent / "web"
@@ -112,13 +115,7 @@ def api_obtener(id_: str):
     return _obtener(id_)
 
 
-@app.get("/api/analisis/{id_}/organizado", summary="Descarga las facturas acomodadas en carpetas (ZIP)")
-def api_organizado(id_: str,
-                   modo: str = Query("mes_contraparte", description="mes_contraparte, mes o contraparte"),
-                   renombrar: bool = Query(True, description="Pone a cada archivo un nombre claro")):
-    r = _obtener(id_)
-    if modo not in MODOS:
-        raise HTTPException(422, f"Modo desconocido. Usa uno de: {', '.join(MODOS)}")
+def _originales(id_: str) -> tuple[list, list]:
     originales = db.obtener_archivos(id_)
     if not originales:
         raise HTTPException(404, "Los archivos originales de este análisis ya no están disponibles. Vuelve a subirlos.")
@@ -127,6 +124,76 @@ def api_organizado(id_: str,
         for info in z.infolist():
             carpeta, _, nombre = info.filename.partition("/")
             (xmls if carpeta == "xml" else pdfs).append((nombre, z.read(info)))
+    return xmls, pdfs
+
+
+def _descarga(contenido: bytes, nombre: str, tipo: str) -> Response:
+    ascii_ = nombre.encode("ascii", "ignore").decode() or "archivo"
+    return Response(contenido, media_type=tipo, headers={
+        "Content-Disposition": f"attachment; filename=\"{ascii_}\"; filename*=UTF-8''{quote(nombre)}"})
+
+
+class PedidoReporte(BaseModel):
+    archivos: list[str] = Field(..., min_length=1, max_length=5000, description="Nombres de archivo de las facturas")
+    formato: str = Field("pdf", description="pdf, excel o xml")
+
+
+def _reporte(id_: str, archivos: list[str], formato: str) -> Response:
+    r = _obtener(id_)
+    por_archivo = {f["archivo"]: f for f in r["facturas"]}
+    archivos = [a for a in dict.fromkeys(archivos) if a in por_archivo]
+    if not archivos:
+        raise HTTPException(404, "Esas facturas no están en este análisis.")
+    if len(archivos) == 1:
+        f = por_archivo[archivos[0]]
+        contraparte = f["receptor"] if f["direccion"] == "Emitida" else f["emisor"]
+        base = f"factura_{limpio(f['folio'] or f['uuid'][:8] or 'sin-folio', 24)}_{limpio(contraparte, 40)}"
+    else:
+        base = f"facturas_seleccionadas_{len(archivos)}"
+    if formato == "pdf":
+        return _descarga(generar_pdf(r, archivos), f"{base}.pdf", "application/pdf")
+    if formato == "excel":
+        return _descarga(generar_excel_facturas(r, archivos), f"{base}.xlsx",
+                         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    if formato == "xml":
+        xmls, pdfs = _originales(id_)
+        contenido = dict(xmls)
+        if len(archivos) == 1:
+            if archivos[0] not in contenido:
+                raise HTTPException(404, "No se encontró el XML original de esa factura.")
+            return _descarga(contenido[archivos[0]], archivos[0], "application/xml")
+        pedidas = [f for f in r["facturas"] if f["archivo"] in set(archivos)]
+        parejas, _ = emparejar_pdfs(pedidas, pdfs)
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+            for a in archivos:
+                if a in contenido:
+                    z.writestr(a, contenido[a])
+                for i in parejas.get(a, []):
+                    z.writestr(pdfs[i][0], pdfs[i][1])
+        return _descarga(buf.getvalue(), f"{base}.zip", "application/zip")
+    raise HTTPException(422, "Formato desconocido. Usa pdf, excel o xml.")
+
+
+@app.get("/api/analisis/{id_}/factura", summary="Reporte de una factura (PDF, Excel o su XML original)")
+def api_factura(id_: str, archivo: str = Query(..., description="Nombre de archivo de la factura"),
+                formato: str = Query("pdf", description="pdf, excel o xml")):
+    return _reporte(id_, [archivo], formato)
+
+
+@app.post("/api/analisis/{id_}/facturas", summary="Reporte de varias facturas seleccionadas (PDF, Excel o ZIP de XML)")
+def api_facturas(id_: str, pedido: PedidoReporte):
+    return _reporte(id_, pedido.archivos, pedido.formato)
+
+
+@app.get("/api/analisis/{id_}/organizado", summary="Descarga las facturas acomodadas en carpetas (ZIP)")
+def api_organizado(id_: str,
+                   modo: str = Query("mes_contraparte", description="mes_contraparte, mes o contraparte"),
+                   renombrar: bool = Query(True, description="Pone a cada archivo un nombre claro")):
+    r = _obtener(id_)
+    if modo not in MODOS:
+        raise HTTPException(422, f"Modo desconocido. Usa uno de: {', '.join(MODOS)}")
+    xmls, pdfs = _originales(id_)
     contenido = organizar(r, xmls, pdfs, modo=modo, renombrar=renombrar)
     nombre = f"facturas_ordenadas_{r['resumen']['rfc_empresa'] or 'empresa'}.zip"
     return Response(contenido, media_type="application/zip",
