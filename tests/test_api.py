@@ -43,3 +43,22 @@ def test_archivo_que_no_es_factura_da_error_422():
 
 def test_analisis_inexistente_da_404():
     assert cliente.get("/api/analisis/noexiste").status_code == 404
+
+
+def test_resultado_trae_conceptos_y_categorias():
+    r = cliente.post("/api/ejemplo").json()
+    assert r["resumen"]["conceptos"] > r["resumen"]["facturas"]
+    f = r["facturas"][0]
+    assert f["conceptos"] and {"descripcion", "clave", "categoria", "importe", "iva"} <= set(f["conceptos"][0])
+    assert f["forma_pago_nombre"] and f["uso_cfdi"]
+    cats = {c["categoria"] for c in r["por_categoria"]}
+    assert {"Combustibles y lubricantes", "Renta de inmuebles"} <= cats
+
+
+def test_excel_incluye_conceptos_y_categorias():
+    import io
+    from openpyxl import load_workbook
+    r = cliente.post("/api/ejemplo").json()
+    wb = load_workbook(io.BytesIO(cliente.get(f"/api/analisis/{r['id']}/excel").content))
+    assert {"Conceptos", "Por categoría"} <= set(wb.sheetnames)
+    assert wb["Conceptos"].max_row == r["resumen"]["conceptos"] + 1

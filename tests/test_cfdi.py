@@ -87,3 +87,23 @@ def test_comprobante_envuelto_y_retenciones():
     ret = b'<retenciones:Retenciones xmlns:retenciones="http://www.sat.gob.mx/esquemas/retencionpago/2"/>'
     with pytest.raises(ErrorLectura, match="retenciones"):
         leer_xml(ret, "r.xml")
+
+
+def test_categoria_por_clave_sat():
+    from app.cfdi.catalogos import SIN_CLASIFICAR, categoria
+    assert categoria("15101505") == "Combustibles y lubricantes"
+    assert categoria("80131502") == "Renta de inmuebles"  # la familia gana al segmento
+    assert categoria("01010101") == SIN_CLASIFICAR
+    assert categoria("") == SIN_CLASIFICAR
+
+
+def test_lee_detalle_de_conceptos():
+    import pathlib
+    from app.cfdi.lector import leer_xml
+    archivo = next(p for p in sorted(pathlib.Path("datos_ejemplo/facturas").glob("gasto_*CLD150630PO5.xml")))
+    f = leer_xml(archivo.read_bytes(), archivo.name)
+    assert len(f.conceptos) == 2
+    diesel = f.conceptos[0]
+    assert diesel.clave_prod_serv == "15101505" and diesel.unidad == "Litro"
+    assert diesel.iva > 0
+    assert f.emisor_regimen == "601" and f.lugar_expedicion == "91700"
