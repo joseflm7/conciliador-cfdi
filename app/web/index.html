@@ -25,10 +25,10 @@
     <form id="formulario">
       <div class="campos">
         <div class="zona" id="zona-xml" tabindex="0" role="button" aria-describedby="ayuda-xml">
-          <input type="file" id="facturas" name="facturas" accept=".xml,.zip" multiple hidden>
+          <input type="file" id="facturas" name="facturas" accept=".xml,.zip,.pdf" multiple hidden>
           <svg aria-hidden="true" viewBox="0 0 24 24" width="28" height="28"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M14 3v6h6M12 18v-6m-3 3l3-3 3 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
           <strong>Facturas XML</strong>
-          <span id="ayuda-xml">Arrastra aquí los .xml o un .zip, o haz clic</span>
+          <span id="ayuda-xml">Arrastra aquí los .xml (y sus PDF, si los tienes) o un .zip, o haz clic</span>
           <span class="elegidos" id="n-xml"></span>
           <button type="button" class="quitar" data-quitar hidden>Quitar</button>
         </div>
@@ -47,9 +47,13 @@
         <span class="o">o</span>
         <button type="button" class="btn" id="btn-ejemplo">Probar con datos de ejemplo</button>
       </div>
-      <p class="aviso">Demo pública: los análisis se borran solos a las 24 horas y solo se abren con su enlace. Aun así, para probar usa los <a href="/api/ejemplo/descargar">datos de ejemplo ficticios</a> en lugar de facturas reales.</p>
+      <p class="aviso" id="aviso-modo">Demo pública: los análisis se borran solos a las 24 horas y solo se abren con su enlace. Aun así, para probar usa los <a href="/api/ejemplo/descargar">datos de ejemplo ficticios</a> en lugar de facturas reales. ¿Prefieres que tus facturas no salgan de tu computadora? Usa la <a href="https://github.com/joseflm7/conciliador-cfdi/releases/latest">versión de escritorio para Windows</a>.</p>
       <p class="error" id="error" role="alert" hidden></p>
     </form>
+    <div class="recientes" id="recientes" hidden>
+      <h3>Tus análisis recientes</h3>
+      <ul id="lista-recientes"></ul>
+    </div>
   </section>
 
   <div id="cargando" class="cargando" hidden><span class="spinner" aria-hidden="true"></span> Analizando facturas…</div>
@@ -62,6 +66,7 @@
         <p class="aviso-rfc" id="aviso-rfc" hidden></p>
       </div>
       <div class="acciones">
+        <button class="btn" id="btn-borrar" type="button" title="Borra este análisis y sus archivos ahora">Borrar</button>
         <button class="btn" id="btn-copiar" type="button">Copiar enlace</button>
         <a class="btn primario" id="btn-excel" href="#">Descargar Excel</a>
       </div>
@@ -89,6 +94,26 @@
         <div class="graf"><canvas id="g-cat" aria-label="Gráfica de gasto por categoría" role="img"></canvas></div>
       </article>
     </div>
+
+    <article class="tarjeta organizar" id="organizar">
+      <div class="org-texto">
+        <h3>Facturas ordenadas en carpetas</h3>
+        <p class="sub">Descarga tus XML acomodados por tipo, mes y proveedor o cliente, con un nombre claro y su PDF al lado. Lo que hay que revisar (errores, duplicadas, de otra empresa) queda aparte en <code>_Revisar</code>, y un <code>indice.csv</code> dice dónde quedó cada archivo.</p>
+        <p class="sub" id="org-pdfs"></p>
+      </div>
+      <div class="org-opciones">
+        <label>Acomodar
+          <select id="org-modo">
+            <option value="mes_contraparte">Por tipo, mes y proveedor o cliente</option>
+            <option value="mes">Por tipo y mes</option>
+            <option value="contraparte">Por tipo y proveedor o cliente</option>
+          </select>
+        </label>
+        <label class="check"><input type="checkbox" id="org-renombrar" checked> Poner nombres claros a los archivos</label>
+        <pre class="org-vista" id="org-vista" aria-label="Vista previa de las carpetas"></pre>
+        <a class="btn primario" id="btn-organizado" href="#">Descargar ZIP ordenado</a>
+      </div>
+    </article>
 
     <article class="tarjeta" id="tablas">
       <div class="tabs" role="tablist">

@@ -108,6 +108,8 @@ function muestra(r) {
   $('#c-facturas').textContent = r.facturas.length;
   $('#c-conceptos').textContent = conceptosPlanos.length;
   document.querySelector('[data-tab="conciliacion"]').hidden = r.conciliacion.length === 0;
+  preparaOrganizador(r);
+  cargaRecientes();
   cambiaTab(r.hallazgos.length ? 'hallazgos' : 'facturas');
   $('#resultados').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
@@ -550,6 +552,80 @@ dlg.addEventListener('keydown', e => {
   if (e.key === 'ArrowLeft') mueveDetalle(-1);
   if (e.key === 'ArrowRight') mueveDetalle(1);
 });
+
+// ---------- Facturas ordenadas en carpetas ----------
+const MESES_N = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+const limpioNombre = (t, n) => (String(t || '').replace(/[\\/:*?"<>|.,;]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n).trim() || 'Sin nombre');
+
+function rutaEjemplo(f, modo, renombrar) {
+  const cp = f.direccion === 'Emitida' ? (f.receptor || f.receptor_rfc) : (f.emisor || f.emisor_rfc);
+  const partes = [f.direccion === 'Emitida' ? 'Emitidas (ventas)' : 'Recibidas (gastos)'];
+  if (modo !== 'contraparte') partes.push(f.fecha ? `${f.fecha.slice(0, 4)}/${f.fecha.slice(5, 7)} ${MESES_N[Number(f.fecha.slice(5, 7)) - 1]}` : 'Sin fecha');
+  if (modo !== 'mes') partes.push(limpioNombre(cp, 50));
+  const base = renombrar
+    ? [f.fecha || 'sin-fecha', limpioNombre(f.folio || (f.uuid || '').slice(0, 8), 24), limpioNombre(cp, 40), f.total.toFixed(2)].join('_')
+    : f.archivo.replace(/\.xml$/i, '');
+  return { partes, archivo: `${base}.xml` };
+}
+
+function actualizaOrganizador() {
+  if (!datos) return;
+  const modo = $('#org-modo').value, ren = $('#org-renombrar').checked;
+  $('#btn-organizado').href = `/api/analisis/${datos.id}/organizado?modo=${modo}&renombrar=${ren}`;
+  // Vista previa con una factura recibida y una emitida
+  const ejemplos = ['Recibida', 'Emitida'].map(t => datos.facturas.find(f => f.direccion === t && f.validacion !== 'error')).filter(Boolean);
+  const lineas = [];
+  ejemplos.forEach(f => {
+    const { partes, archivo } = rutaEjemplo(f, modo, ren);
+    partes.forEach((p, i) => lineas.push(`${'   '.repeat(i)}📁 ${p}`));
+    lineas.push(`${'   '.repeat(partes.length)}📄 ${archivo}`);
+  });
+  const revisar = new Set(datos.hallazgos.filter(h => h.nivel === 'error').map(h => h.archivo)).size;
+  if (revisar || datos.resumen.errores_lectura?.length) lineas.push('📁 _Revisar   (errores, duplicadas, de otra empresa)');
+  lineas.push('📄 indice.csv');
+  $('#org-vista').textContent = lineas.join('\n');
+}
+
+function preparaOrganizador(r) {
+  const p = r.resumen.pdfs;
+  $('#org-pdfs').textContent = !p || !p.total
+    ? 'Si subes también los PDF de tus facturas, se guardan junto a su XML (los empareja por nombre de archivo o por UUID).'
+    : `Subiste ${p.total} PDF: ${p.emparejados} ${p.emparejados === 1 ? 'queda' : 'quedan'} junto a su XML${p.sin_xml ? ` y ${p.sin_xml} sin pareja ${p.sin_xml === 1 ? 'va' : 'van'} a _Revisar/PDF sin XML` : ''}.`;
+  actualizaOrganizador();
+}
+$('#org-modo').addEventListener('change', actualizaOrganizador);
+$('#org-renombrar').addEventListener('change', actualizaOrganizador);
+
+// ---------- Borrar el análisis ----------
+$('#btn-borrar').addEventListener('click', async () => {
+  if (!datos || !window.confirm('¿Borrar este análisis y sus archivos? No se puede deshacer.')) return;
+  try {
+    await pide(`/api/analisis/${datos.id}`, { method: 'DELETE' });
+    datos = null;
+    $('#resultados').hidden = true;
+    history.replaceState(null, '', location.pathname);
+    cargaRecientes();
+  } catch (err) { muestraError(err.message); }
+});
+
+// ---------- Versión de escritorio ----------
+let modoLocal = false;
+async function cargaRecientes() {
+  if (!modoLocal) return;
+  try {
+    const lista = await (await fetch('/api/recientes')).json();
+    $('#recientes').hidden = lista.length === 0;
+    $('#lista-recientes').innerHTML = lista.map(a => `<li><a href="?id=${esc(a.id)}">${esc(a.nombre_empresa || a.rfc_empresa || 'Empresa')}</a>
+      <span class="sub">${a.facturas} facturas · ${a.con_error} con errores · ${new Date(a.creado).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' })}</span></li>`).join('');
+  } catch { /* sin historial */ }
+}
+fetch('/api/config').then(r => r.json()).then(cfg => {
+  modoLocal = cfg.modo === 'local';
+  if (!modoLocal) return;
+  document.querySelector('.kicker').textContent = 'Versión de escritorio · CFDI 4.0';
+  $('#aviso-modo').textContent = `Versión de escritorio: tus facturas se procesan en esta computadora y no se suben a internet. Los análisis se guardan ${Math.round(cfg.horas_retencion / 24)} días y puedes borrarlos cuando quieras.`;
+  cargaRecientes();
+}).catch(() => {});
 
 // Si la URL trae ?id=, abre ese análisis
 const id = new URLSearchParams(location.search).get('id');
