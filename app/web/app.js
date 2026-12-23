@@ -98,13 +98,17 @@ function muestra(r) {
   if (s.rfc_detectado) {
     aviso.textContent = `Tomamos ${s.rfc_empresa} como tu empresa porque es el RFC que más se repite. Si tu RFC es otro, escríbelo arriba y vuelve a analizar.`;
   }
+  preparaIndices(r);
+  llenaCategorias(r);
+  limpiaFiltros(false);
   kpis(s);
   dibujaGraficas(r);
   $('#c-hallazgos').textContent = r.hallazgos.length;
   $('#c-conciliacion').textContent = r.conciliacion.length;
   $('#c-facturas').textContent = r.facturas.length;
+  $('#c-conceptos').textContent = conceptosPlanos.length;
   document.querySelector('[data-tab="conciliacion"]').hidden = r.conciliacion.length === 0;
-  cambiaTab('hallazgos');
+  cambiaTab(r.hallazgos.length ? 'hallazgos' : 'facturas');
   $('#resultados').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
@@ -188,7 +192,34 @@ function dibujaGraficas(r) {
       scales: {
         x: { grid: { color: grid }, border: { display: false }, ticks: { callback: v => mxn0.format(v), maxTicksLimit: 5 } },
         y: { grid: { display: false }, border: { color: grid } }
-      }
+      },
+      onClick: (_, el) => { if (el.length) irAFacturas({ q: top[el[0].index].nombre }); },
+      onHover: (e, el) => { e.native.target.style.cursor = el.length ? 'pointer' : 'default'; }
+    }
+  }));
+
+  // Gastos por categoría (clave del SAT de cada partida)
+  const cats = (r.por_categoria || []).filter(c => c.gastos > 0).slice(0, 10);
+  const sinCat = cats.length === 0;
+  $('#vacio-cat').hidden = !sinCat;
+  $('#g-cat').parentElement.hidden = sinCat;
+  $('#g-cat').parentElement.style.height = `${Math.max(160, cats.length * 34 + 40)}px`;
+  if (!sinCat) graficas.push(new Chart($('#g-cat'), {
+    type: 'bar',
+    data: {
+      labels: cats.map(c => c.categoria),
+      datasets: [{ label: 'Gasto sin IVA', data: cats.map(c => c.gastos), backgroundColor: s1, borderRadius: 4, borderSkipped: 'start', barPercentage: .7 }]
+    },
+    options: {
+      indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { ...tooltip, displayColors: false, callbacks: {
+        label: c => ` ${mxn.format(c.parsed.x)} · ${cats[c.dataIndex].conceptos} partidas en ${cats[c.dataIndex].facturas} facturas` } } },
+      scales: {
+        x: { grid: { color: grid }, border: { display: false }, ticks: { callback: v => mxn0.format(v), maxTicksLimit: 6 } },
+        y: { grid: { display: false }, border: { color: grid } }
+      },
+      onClick: (_, el) => { if (el.length) irAConceptos({ cat: cats[el[0].index].categoria, tipo: 'Recibida' }); },
+      onHover: (e, el) => { e.native.target.style.cursor = el.length ? 'pointer' : 'default'; }
     }
   }));
 }
@@ -199,23 +230,66 @@ const BADGE = {
   conciliada: ['b-ok', 'Conciliada'], probable: ['b-info', 'Probable'], 'monto diferente': ['b-warn', 'Monto diferente'],
   'sin movimiento': ['b-err', 'Sin movimiento'], 'sin factura': ['b-warn', 'Sin factura'],
   'sin estado de cuenta': ['b-info', 'Sin banco'], 'no aplica': ['b-info', 'No aplica'],
+  Recibida: ['b-neutro', 'Recibida'], Emitida: ['b-neutro', 'Emitida'], Ajena: ['b-warn', 'De otra empresa'],
 };
 const badge = v => { const [c, t] = BADGE[v] || ['b-info', v]; return `<span class="badge ${c}">${esc(t)}</span>`; };
 const din = v => (v === null || v === undefined ? '' : mxn.format(v));
+const num = v => new Intl.NumberFormat('es-MX', { maximumFractionDigits: 4 }).format(v);
+const norm = t => String(t ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const contraparte = f => (f.direccion === 'Emitida' ? f.receptor : f.emisor);
+
+// Filtros avanzados (aplican a Facturas y Conceptos)
+const F = { tipo: '', cat: '', desde: '', hasta: '', min: '', max: '' };
+let indiceFacturas = new Map();   // archivo → factura
+let textoFactura = new Map();     // archivo → texto normalizado para buscar
+let conceptosPlanos = [];
+
+function preparaIndices(r) {
+  indiceFacturas = new Map(r.facturas.map(f => [f.archivo, f]));
+  textoFactura = new Map(r.facturas.map(f => [f.archivo, norm([
+    f.emisor, f.receptor, f.emisor_rfc, f.receptor_rfc, f.folio, f.uuid, f.archivo, f.fecha, fecha(f.fecha),
+    f.direccion, f.tipo, f.moneda, f.metodo_pago_nombre, f.forma_pago_nombre, f.uso_cfdi, f.lugar_expedicion,
+    f.condiciones_pago, f.total, f.total.toFixed(2), f.total_mxn.toFixed(2), f.validacion, f.conciliacion,
+    ...f.conceptos.flatMap(c => [c.descripcion, c.clave, c.categoria, c.unidad, c.no_identificacion, c.importe.toFixed(2)]),
+  ].join(' '))]));
+  conceptosPlanos = r.facturas.flatMap(f => f.conceptos.map(c => ({ ...c, factura: f })));
+}
+
+// Varias palabras = todas deben aparecer (en cualquier campo)
+const palabras = () => norm($('#buscar').value).split(/\s+/).filter(Boolean);
+const coincide = (texto, ps) => ps.every(p => texto.includes(p));
+
+function pasaFiltros(f, importe) {
+  if (F.tipo && f.direccion !== F.tipo) return false;
+  if (F.desde && f.fecha < F.desde) return false;
+  if (F.hasta && f.fecha > F.hasta) return false;
+  if (F.min !== '' && importe < Number(F.min)) return false;
+  if (F.max !== '' && importe > Number(F.max)) return false;
+  return true;
+}
+
+// Descripción de la partida que coincide con la búsqueda (para mostrarla en la tabla de facturas)
+function partidaQueCoincide(f, ps) {
+  if (!ps.length) return null;
+  return f.conceptos.find(c => coincide(norm(`${c.descripcion} ${c.clave} ${c.categoria} ${c.no_identificacion}`), ps)) || null;
+}
 
 const VISTAS = {
   hallazgos: {
     filas: () => datos.hallazgos,
     campo: 'nivel',
     chips: ['todos', 'error', 'advertencia'],
-    texto: h => `${h.archivo} ${h.mensaje} ${h.codigo} ${h.uuid}`,
-    cols: [['Nivel', h => badge(h.nivel)], ['Qué pasa', h => esc(h.mensaje)], ['Archivo', h => esc(h.archivo), 'peq']],
+    texto: h => norm(`${h.archivo} ${h.mensaje} ${h.codigo} ${h.uuid} ${contraparte(indiceFacturas.get(h.archivo) || {})}`),
+    abre: h => h.archivo,
+    cols: [['Nivel', h => badge(h.nivel)], ['Qué pasa', h => esc(h.mensaje)],
+      ['Factura', h => { const f = indiceFacturas.get(h.archivo); return f ? `${esc(contraparte(f))}<br><span class="sub">Folio ${esc(f.folio)} · ${fecha(f.fecha)}</span>` : esc(h.archivo); }, 'peq']],
   },
   conciliacion: {
     filas: () => datos.conciliacion,
     campo: 'estado',
     chips: ['todos', 'conciliada', 'probable', 'monto diferente', 'sin movimiento', 'sin factura'],
-    texto: c => `${c.contraparte} ${c.folio} ${c.descripcion_banco} ${c.motivo} ${c.factura}`,
+    texto: c => norm(`${c.contraparte} ${c.folio} ${c.descripcion_banco} ${c.motivo} ${c.factura} ${c.total_factura ?? ''} ${c.monto_banco ?? ''}`),
+    abre: c => c.factura,
     cols: [
       ['Estado', c => badge(c.estado)],
       ['Factura', c => c.factura ? `${esc(c.contraparte)}<br><span class="sub">Folio ${esc(c.folio)} · ${fecha(c.fecha_factura)}</span>` : '—'],
@@ -229,41 +303,253 @@ const VISTAS = {
     filas: () => datos.facturas,
     campo: 'validacion',
     chips: ['todos', 'error', 'advertencia', 'ok'],
-    texto: f => `${f.emisor} ${f.receptor} ${f.emisor_rfc} ${f.receptor_rfc} ${f.folio} ${f.uuid} ${f.archivo}`,
+    avanzado: true,
+    texto: f => textoFactura.get(f.archivo),
+    extra: f => (!F.cat || f.categorias.includes(F.cat)) && pasaFiltros(f, f.total_mxn),
+    monto: f => f.total_mxn,
+    abre: f => f.archivo,
     cols: [
-      ['Fecha', f => fecha(f.fecha)], ['Folio', f => esc(f.folio)], ['Tipo', f => esc(f.direccion)],
-      ['Emisor', f => esc(f.emisor)], ['Receptor', f => esc(f.receptor)],
-      ['Total', f => din(f.total_mxn) + (f.moneda !== 'MXN' ? `<br><span class="sub">${f.total} ${esc(f.moneda)}</span>` : ''), 'num'],
+      ['Fecha', f => fecha(f.fecha), 'nw'], ['Folio', f => esc(f.folio), 'nw'], ['Tipo', f => badge(f.direccion)],
+      ['Proveedor / cliente', f => `${esc(contraparte(f))}<br><span class="sub">${esc(f.direccion === 'Emitida' ? f.receptor_rfc : f.emisor_rfc)}</span>`],
+      ['Conceptos', f => {
+        const m = partidaQueCoincide(f, palabras());
+        const c = m || f.conceptos[0];
+        if (!c) return '<span class="sub">Sin conceptos</span>';
+        const resto = f.conceptos.length - 1;
+        return `${m ? '<span class="match">Coincide:</span> ' : ''}${esc(recorta(c.descripcion, 70))}` +
+          (resto > 0 ? `<br><span class="sub">y ${resto} partida${resto > 1 ? 's' : ''} más</span>` : '');
+      }, 'peq'],
+      ['Total', f => din(f.total_mxn) + (f.moneda !== 'MXN' ? `<br><span class="sub">${num(f.total)} ${esc(f.moneda)}</span>` : ''), 'num'],
       ['Validación', f => badge(f.validacion)], ['Conciliación', f => badge(f.conciliacion)],
     ],
   },
+  conceptos: {
+    filas: () => conceptosPlanos,
+    campo: 'categoria',
+    chips: ['todos'],
+    avanzado: true,
+    texto: c => norm(`${c.descripcion} ${c.clave} ${c.categoria} ${c.unidad} ${c.no_identificacion} ${c.importe.toFixed(2)} ${contraparte(c.factura)} ${c.factura.folio} ${c.factura.uuid} ${c.factura.emisor_rfc} ${c.factura.receptor_rfc}`),
+    extra: c => (!F.cat || c.categoria === F.cat) && pasaFiltros(c.factura, c.neto_mxn),
+    monto: c => c.neto_mxn,
+    abre: c => c.factura.archivo,
+    cols: [
+      ['Fecha', c => fecha(c.factura.fecha), 'nw'],
+      ['Proveedor / cliente', c => `${esc(contraparte(c.factura))}<br><span class="sub">${esc(c.factura.direccion)} · Folio ${esc(c.factura.folio)}</span>`],
+      ['Descripción', c => `${esc(c.descripcion)}<br><span class="sub">${esc(c.categoria)} · clave ${esc(c.clave)}</span>`],
+      ['Cantidad', c => `${num(c.cantidad)} ${esc(c.unidad || c.clave_unidad)}`, 'num'],
+      ['Precio unitario', c => din(c.valor_unitario), 'num'],
+      ['Importe', c => din(c.importe) + (c.factura.moneda !== 'MXN' ? `<br><span class="sub">${esc(c.factura.moneda)}</span>` : ''), 'num'],
+      ['IVA', c => din(c.iva), 'num'],
+    ],
+  },
 };
+
+const recorta = (t, n) => (t.length > n ? t.slice(0, n - 1) + '…' : t);
+const ETIQUETA = { hallazgos: ['hallazgo', 'hallazgos'], conciliacion: ['registro', 'registros'], facturas: ['factura', 'facturas'], conceptos: ['partida', 'partidas'] };
+const PLACEHOLDER = {
+  hallazgos: 'Buscar por proveedor, folio, error o archivo…',
+  conciliacion: 'Buscar por proveedor, folio, descripción del banco o monto…',
+  facturas: 'Buscar en todo: proveedor, RFC, folio, UUID, producto, clave SAT, monto…',
+  conceptos: 'Buscar producto o servicio, clave SAT, categoría, proveedor…',
+};
+
+let filasActuales = [];
 
 function cambiaTab(nuevo) {
   tab = nuevo;
   filtro = 'todos';
   document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === tab));
+  $('#buscar').placeholder = PLACEHOLDER[tab];
+  $('#avanzado').hidden = !VISTAS[tab].avanzado;
   pintaTabla();
 }
 document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => cambiaTab(b.dataset.tab)));
 $('#buscar').addEventListener('input', pintaTabla);
 
+// Controles de filtros avanzados
+const CONTROLES = { tipo: '#f-tipo', cat: '#f-cat', desde: '#f-desde', hasta: '#f-hasta', min: '#f-min', max: '#f-max' };
+Object.entries(CONTROLES).forEach(([k, sel]) => $(sel).addEventListener('input', () => { F[k] = $(sel).value; pintaTabla(); }));
+$('#f-limpiar').addEventListener('click', () => limpiaFiltros(true));
+
+function limpiaFiltros(repinta) {
+  Object.keys(F).forEach(k => { F[k] = ''; $(CONTROLES[k]).value = ''; });
+  $('#buscar').value = '';
+  filtro = 'todos';
+  if (repinta) pintaTabla();
+}
+
+function llenaCategorias(r) {
+  const cats = [...new Set(r.facturas.flatMap(f => f.categorias))].sort((a, b) => a.localeCompare(b, 'es'));
+  $('#f-cat').innerHTML = '<option value="">Todas las categorías</option>' + cats.map(c => `<option>${esc(c)}</option>`).join('');
+}
+
+function aplicaFiltros(destino, valores) {
+  limpiaFiltros(false);
+  if (valores.q) $('#buscar').value = valores.q;
+  ['tipo', 'cat'].forEach(k => { if (valores[k]) { F[k] = valores[k]; $(CONTROLES[k]).value = valores[k]; } });
+  cambiaTab(destino);
+  $('#tablas').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+const irAFacturas = v => aplicaFiltros('facturas', v);
+const irAConceptos = v => aplicaFiltros('conceptos', v);
+
 function pintaTabla() {
   if (!datos) return;
   const v = VISTAS[tab];
   const todas = v.filas();
-  const cuenta = k => (k === 'todos' ? todas.length : todas.filter(x => x[v.campo] === k).length);
-  $('#chips').innerHTML = v.chips.filter(k => k === 'todos' || cuenta(k) > 0)
+  const ps = palabras();
+  const base = todas.filter(x => (!v.extra || v.extra(x)) && (!ps.length || coincide(v.texto(x), ps)));
+
+  // Chips: en Conceptos agrupan por Recibida/Emitida; en lo demás por estado
+  const campo = tab === 'conceptos' ? (x => x.factura.direccion) : (x => x[v.campo]);
+  const chips = tab === 'conceptos' ? ['todos', 'Recibida', 'Emitida'] : v.chips;
+  const cuenta = k => (k === 'todos' ? base.length : base.filter(x => campo(x) === k).length);
+  $('#chips').innerHTML = chips.filter(k => k === 'todos' || cuenta(k) > 0 || k === filtro)
     .map(k => `<button type="button" class="chip" aria-pressed="${k === filtro}" data-k="${esc(k)}">${esc(k === 'todos' ? 'Todos' : (BADGE[k]?.[1] || k))} · ${cuenta(k)}</button>`).join('');
   $('#chips').querySelectorAll('.chip').forEach(b => b.addEventListener('click', () => { filtro = b.dataset.k; pintaTabla(); }));
 
-  const q = $('#buscar').value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  const filas = todas.filter(x => (filtro === 'todos' || x[v.campo] === filtro) &&
-    (!q || v.texto(x).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(q)));
-  $('#tabla').innerHTML = `<thead><tr>${v.cols.map(c => `<th>${c[0]}</th>`).join('')}</tr></thead>
-    <tbody>${filas.slice(0, 500).map(x => `<tr>${v.cols.map(c => `<td class="${c[2] || ''}">${c[1](x)}</td>`).join('')}</tr>`).join('')}</tbody>`;
+  const filas = base.filter(x => filtro === 'todos' || campo(x) === filtro);
+  filasActuales = filas;
+  const MAX = 500;
+  $('#tabla').innerHTML = `<thead><tr>${v.cols.map(c => `<th${c[2] === 'num' ? ' class="num"' : ''}>${c[0]}</th>`).join('')}</tr></thead>
+    <tbody>${filas.slice(0, MAX).map((x, i) => {
+      const abre = v.abre(x) && indiceFacturas.has(v.abre(x));
+      return `<tr${abre ? ` class="abre" tabindex="0" data-i="${i}" title="Ver detalle de la factura"` : ''}>${v.cols.map(c => `<td class="${c[2] || ''}">${c[1](x)}</td>`).join('')}</tr>`;
+    }).join('')}</tbody>`;
+  $('#tabla').querySelectorAll('tr.abre').forEach(tr => {
+    const abrir = () => abreDetalle(v.abre(filas[Number(tr.dataset.i)]));
+    tr.addEventListener('click', abrir);
+    tr.addEventListener('keydown', e => { if (e.key === 'Enter') abrir(); });
+  });
   $('#vacio').hidden = filas.length > 0;
+
+  // Resumen de lo que se ve
+  const [uno, varios] = ETIQUETA[tab];
+  let txt = `Mostrando ${filas.length.toLocaleString('es-MX')} de ${todas.length.toLocaleString('es-MX')} ${todas.length === 1 ? uno : varios}`;
+  if (v.monto && filas.length) txt += ` · suman ${mxn.format(filas.reduce((s, x) => s + v.monto(x), 0))}${tab === 'conceptos' ? ' sin IVA' : ''}`;
+  if (filas.length > MAX) txt += ` · en pantalla las primeras ${MAX}; el CSV las incluye todas`;
+  $('#conteo').textContent = txt;
+  const activos = Object.values(F).some(Boolean) || ps.length || filtro !== 'todos';
+  $('#f-limpiar').hidden = !activos;
+  $('#btn-csv').disabled = filas.length === 0;
 }
+
+// ---------- Exportar lo filtrado a CSV ----------
+const COLS_CSV = {
+  hallazgos: [['Nivel', h => h.nivel], ['Código', h => h.codigo], ['Qué pasa', h => h.mensaje], ['Archivo', h => h.archivo], ['UUID', h => h.uuid]],
+  conciliacion: [['Estado', c => c.estado], ['Folio', c => c.folio], ['Proveedor / cliente', c => c.contraparte], ['Fecha factura', c => c.fecha_factura],
+    ['Total factura', c => c.total_factura], ['Fecha banco', c => c.fecha_banco], ['Descripción banco', c => c.descripcion_banco],
+    ['Monto banco', c => c.monto_banco], ['Diferencia', c => c.diferencia], ['Detalle', c => c.motivo]],
+  facturas: [['Fecha', f => f.fecha], ['Folio', f => f.folio], ['Tipo', f => f.direccion], ['RFC emisor', f => f.emisor_rfc], ['Emisor', f => f.emisor],
+    ['RFC receptor', f => f.receptor_rfc], ['Receptor', f => f.receptor], ['Subtotal', f => f.subtotal], ['IVA', f => f.iva],
+    ['Retenciones', f => f.retenciones], ['Total', f => f.total], ['Moneda', f => f.moneda], ['Total MXN', f => f.total_mxn],
+    ['Método de pago', f => f.metodo_pago_nombre], ['Forma de pago', f => f.forma_pago_nombre], ['Uso CFDI', f => f.uso_cfdi],
+    ['Categorías', f => f.categorias_texto], ['Validación', f => f.validacion], ['Conciliación', f => f.conciliacion], ['UUID', f => f.uuid]],
+  conceptos: [['Fecha', c => c.factura.fecha], ['Folio', c => c.factura.folio], ['Tipo', c => c.factura.direccion],
+    ['Proveedor / cliente', c => contraparte(c.factura)], ['Categoría', c => c.categoria], ['Clave SAT', c => c.clave],
+    ['Descripción', c => c.descripcion], ['Cantidad', c => c.cantidad], ['Unidad', c => c.unidad || c.clave_unidad],
+    ['Precio unitario', c => c.valor_unitario], ['Importe', c => c.importe], ['IVA', c => c.iva], ['Moneda', c => c.factura.moneda],
+    ['Importe neto MXN', c => c.neto_mxn], ['UUID', c => c.factura.uuid]],
+};
+$('#btn-csv').addEventListener('click', () => {
+  const cols = COLS_CSV[tab];
+  const celda = v => { const t = String(v ?? ''); return /[",\n;]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+  const lineas = [cols.map(c => celda(c[0])).join(','), ...filasActuales.map(x => cols.map(c => celda(c[1](x))).join(','))];
+  const blob = new Blob(['\ufeff' + lineas.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `${tab}-filtrado.csv`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+
+// ---------- Detalle de una factura ----------
+const dlg = $('#detalle');
+let detalleLista = [], detalleIdx = -1;
+
+function abreDetalle(archivo) {
+  const v = VISTAS[tab];
+  detalleLista = [...new Set(filasActuales.map(x => v.abre(x)).filter(a => indiceFacturas.has(a)))];
+  detalleIdx = detalleLista.indexOf(archivo);
+  pintaDetalle(archivo);
+  if (!dlg.open) dlg.showModal();
+}
+
+function pintaDetalle(archivo) {
+  const f = indiceFacturas.get(archivo);
+  if (!f) return;
+  const hall = datos.hallazgos.filter(h => h.archivo === archivo);
+  const cd = f.conciliacion_detalle;
+  const dato = (et, val, extra = '') => (val === '' || val === null || val === undefined) ? '' :
+    `<div class="dato${extra}"><dt>${esc(et)}</dt><dd>${val}</dd></div>`;
+  const ps = palabras();
+  $('#det-cuerpo').innerHTML = `
+    <header class="det-cab">
+      <div>
+        <p class="kicker">${esc(f.direccion === 'Emitida' ? 'Factura emitida' : f.direccion === 'Recibida' ? 'Factura recibida' : 'Factura de otra empresa')} · ${esc(f.tipo)}</p>
+        <h3 id="det-titulo">${esc(contraparte(f) || f.emisor)}</h3>
+        <p class="sub">Folio ${esc(f.folio || '—')} · ${fecha(f.fecha)} · CFDI ${esc(f.version)}</p>
+      </div>
+      <div class="det-total"><span class="sub">Total</span><strong>${din(f.total)}${f.moneda !== 'MXN' ? ` <small>${esc(f.moneda)}</small>` : ''}</strong>
+        ${f.moneda !== 'MXN' ? `<span class="sub">${din(f.total_mxn)} al tipo de cambio ${num(f.tipo_cambio)}</span>` : ''}
+        <div class="det-badges">${badge(f.validacion)} ${badge(f.conciliacion)}</div></div>
+    </header>
+
+    ${hall.length ? `<section class="det-sec"><h4>Qué revisar</h4><ul class="det-hall">${hall.map(h => `<li>${badge(h.nivel)} ${esc(h.mensaje)}</li>`).join('')}</ul></section>` : ''}
+
+    <section class="det-sec">
+      <h4>Conceptos <span class="cnt">${f.conceptos.length}</span></h4>
+      <div class="tabla-wrap det-tabla"><table>
+        <thead><tr><th>Descripción</th><th class="num">Cantidad</th><th class="num">Precio unitario</th><th class="num">Importe</th><th class="num">IVA</th></tr></thead>
+        <tbody>${f.conceptos.map(c => {
+          const marca = ps.length && coincide(norm(`${c.descripcion} ${c.clave} ${c.categoria} ${c.no_identificacion}`), ps);
+          return `<tr${marca ? ' class="marcada"' : ''}><td>${esc(c.descripcion)}<br><span class="sub">${esc(c.categoria)} · clave ${esc(c.clave)}${c.no_identificacion ? ` · código ${esc(c.no_identificacion)}` : ''}</span></td>
+          <td class="num">${num(c.cantidad)} ${esc(c.unidad || c.clave_unidad)}</td><td class="num">${din(c.valor_unitario)}</td>
+          <td class="num">${din(c.importe)}${c.descuento ? `<br><span class="sub">− ${din(c.descuento)} desc.</span>` : ''}</td><td class="num">${din(c.iva)}</td></tr>`;
+        }).join('')}</tbody>
+      </table></div>
+      <dl class="det-totales">
+        ${dato('Subtotal', din(f.subtotal))}${f.descuento ? dato('Descuento', '− ' + din(f.descuento)) : ''}
+        ${dato('IVA trasladado', din(f.iva))}${f.retenciones ? dato('Retenciones', '− ' + din(f.retenciones)) : ''}
+        ${dato('Total', `<strong>${din(f.total)}</strong>`)}
+      </dl>
+    </section>
+
+    <section class="det-sec det-grid">
+      <div><h4>Emisor</h4><dl>${dato('Nombre', esc(f.emisor))}${dato('RFC', esc(f.emisor_rfc))}${dato('Régimen fiscal', esc(f.emisor_regimen))}</dl></div>
+      <div><h4>Receptor</h4><dl>${dato('Nombre', esc(f.receptor))}${dato('RFC', esc(f.receptor_rfc))}${dato('Régimen fiscal', esc(f.receptor_regimen))}${dato('Uso del CFDI', esc(f.uso_cfdi))}</dl></div>
+      <div><h4>Pago</h4><dl>${dato('Método', esc(f.metodo_pago_nombre))}${dato('Forma', esc(f.forma_pago_nombre))}${dato('Condiciones', esc(f.condiciones_pago))}${dato('Moneda', esc(f.moneda) + (f.moneda !== 'MXN' ? ` · TC ${num(f.tipo_cambio)}` : ''))}</dl></div>
+      <div><h4>Timbrado</h4><dl>${dato('UUID', `<code>${esc(f.uuid || 'Sin timbre')}</code>${f.uuid ? ' <button type="button" class="mini" id="copiar-uuid">Copiar</button>' : ''}`)}
+        ${dato('Emitida', esc(f.fecha_hora.replace('T', ' ')))}${dato('Timbrada', esc(f.fecha_timbrado.replace('T', ' ')))}${dato('Lugar de expedición (CP)', esc(f.lugar_expedicion))}${dato('Archivo', esc(f.archivo))}</dl></div>
+    </section>
+
+    ${cd ? `<section class="det-sec"><h4>Conciliación con el banco</h4><p>${badge(f.conciliacion)} ${esc(cd.motivo || '')}</p>
+      ${cd.descripcion_banco ? `<p class="sub">Movimiento del ${fecha(cd.fecha_banco)}: ${esc(cd.descripcion_banco)} · ${din(cd.monto_banco)}</p>` : ''}</section>` : ''}
+  `;
+  $('#det-pos').textContent = detalleLista.length > 1 ? `${detalleIdx + 1} de ${detalleLista.length}` : '';
+  $('#det-ant').disabled = detalleIdx <= 0;
+  $('#det-sig').disabled = detalleIdx < 0 || detalleIdx >= detalleLista.length - 1;
+  const cu = $('#copiar-uuid');
+  if (cu) cu.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(f.uuid); cu.textContent = 'Copiado'; } catch { /* sin permiso */ }
+  });
+  $('#det-cuerpo').scrollTop = 0;
+}
+
+const mueveDetalle = d => {
+  const n = detalleIdx + d;
+  if (n < 0 || n >= detalleLista.length) return;
+  detalleIdx = n;
+  pintaDetalle(detalleLista[n]);
+};
+$('#det-ant').addEventListener('click', () => mueveDetalle(-1));
+$('#det-sig').addEventListener('click', () => mueveDetalle(1));
+$('#det-cerrar').addEventListener('click', () => dlg.close());
+dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+dlg.addEventListener('keydown', e => {
+  if (e.key === 'ArrowLeft') mueveDetalle(-1);
+  if (e.key === 'ArrowRight') mueveDetalle(1);
+});
 
 // Si la URL trae ?id=, abre ese análisis
 const id = new URLSearchParams(location.search).get('id');

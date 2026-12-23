@@ -59,7 +59,7 @@
       <div>
         <h2>2. Resultados</h2>
         <p class="sub" id="sub-empresa"></p>
-        <p class="aviso" id="aviso-rfc" hidden></p>
+        <p class="aviso-rfc" id="aviso-rfc" hidden></p>
       </div>
       <div class="acciones">
         <button class="btn" id="btn-copiar" type="button">Copiar enlace</button>
@@ -82,23 +82,57 @@
         <p class="vacio-graf" id="vacio-prov" hidden>Ninguna de estas facturas fue emitida a tu empresa, así que no hay proveedores que mostrar.</p>
         <div class="graf"><canvas id="g-prov" aria-label="Gráfica de gasto por proveedor" role="img"></canvas></div>
       </article>
+      <article class="tarjeta ancho">
+        <h3>¿En qué se gasta?</h3>
+        <p class="sub">Gasto sin IVA por categoría, según la clave del SAT de cada concepto. Da clic en una barra para ver sus conceptos.</p>
+        <p class="vacio-graf" id="vacio-cat" hidden>No hay facturas recibidas con conceptos para clasificar.</p>
+        <div class="graf"><canvas id="g-cat" aria-label="Gráfica de gasto por categoría" role="img"></canvas></div>
+      </article>
     </div>
 
-    <article class="tarjeta">
+    <article class="tarjeta" id="tablas">
       <div class="tabs" role="tablist">
         <button role="tab" aria-selected="true" data-tab="hallazgos">Errores y advertencias <span class="cnt" id="c-hallazgos"></span></button>
         <button role="tab" aria-selected="false" data-tab="conciliacion">Conciliación bancaria <span class="cnt" id="c-conciliacion"></span></button>
-        <button role="tab" aria-selected="false" data-tab="facturas">Todas las facturas <span class="cnt" id="c-facturas"></span></button>
+        <button role="tab" aria-selected="false" data-tab="facturas">Facturas <span class="cnt" id="c-facturas"></span></button>
+        <button role="tab" aria-selected="false" data-tab="conceptos">Conceptos <span class="cnt" id="c-conceptos"></span></button>
       </div>
       <div class="filtros">
         <input type="search" id="buscar" placeholder="Buscar por proveedor, folio, RFC o descripción…" aria-label="Buscar en la tabla">
         <div class="chips" id="chips"></div>
       </div>
+      <div class="avanzado" id="avanzado" hidden>
+        <label>Tipo
+          <select id="f-tipo"><option value="">Recibidas y emitidas</option><option value="Recibida">Solo recibidas (gastos)</option><option value="Emitida">Solo emitidas (ventas)</option></select>
+        </label>
+        <label>Categoría <select id="f-cat"><option value="">Todas las categorías</option></select></label>
+        <label>Desde <input type="date" id="f-desde"></label>
+        <label>Hasta <input type="date" id="f-hasta"></label>
+        <label>Monto mínimo <input type="number" id="f-min" min="0" step="any" inputmode="decimal" placeholder="$0"></label>
+        <label>Monto máximo <input type="number" id="f-max" min="0" step="any" inputmode="decimal" placeholder="Sin límite"></label>
+      </div>
+      <div class="barra-res">
+        <span id="conteo" aria-live="polite"></span>
+        <span class="barra-acc">
+          <button type="button" class="btn mini" id="f-limpiar" hidden>Limpiar filtros</button>
+          <button type="button" class="btn mini" id="btn-csv">Descargar lo filtrado (CSV)</button>
+        </span>
+      </div>
       <div class="tabla-wrap"><table id="tabla"></table></div>
-      <p class="vacio" id="vacio" hidden>No hay resultados con ese filtro.</p>
+      <p class="vacio" id="vacio" hidden>No hay resultados con esos filtros.</p>
     </article>
   </section>
 </main>
+
+<dialog id="detalle" aria-labelledby="det-titulo">
+  <div class="det-barra">
+    <button type="button" class="btn mini" id="det-ant" aria-label="Factura anterior">‹ Anterior</button>
+    <span id="det-pos" class="sub"></span>
+    <button type="button" class="btn mini" id="det-sig" aria-label="Factura siguiente">Siguiente ›</button>
+    <button type="button" class="btn mini cerrar" id="det-cerrar" aria-label="Cerrar">Cerrar ✕</button>
+  </div>
+  <div id="det-cuerpo"></div>
+</dialog>
 
 <footer class="pie">
   <div class="wrap">
