@@ -129,6 +129,7 @@ def analizar(archivos_xml: list[tuple[str, bytes]], estado_cuenta: tuple[str, by
 
     resumen = {
         "rfc_empresa": rfc,
+        "rfc_detectado": not (rfc_empresa or "").strip(),
         "nombre_empresa": nombre_empresa,
         "periodo": {"desde": min(fechas).date().isoformat(), "hasta": max(fechas).date().isoformat()} if fechas else None,
         "facturas": len(facturas),
