@@ -1,0 +1,176 @@
+"""Lectura de facturas electrónicas CFDI (versiones 3.3 y 4.0) desde XML."""
+from __future__ import annotations
+
+import io
+import zipfile
+from datetime import datetime
+from decimal import Decimal, InvalidOperation
+
+from lxml import etree
+
+from .modelo import Concepto, Factura
+
+NS_TFD = "http://www.sat.gob.mx/TimbreFiscalDigital"
+IMPUESTO_IVA = "002"
+
+# Parser seguro: no resuelve entidades externas ni accede a la red (evita ataques XXE)
+_PARSER = etree.XMLParser(resolve_entities=False, no_network=True, huge_tree=False, remove_comments=True)
+
+
+class ErrorLectura(Exception):
+    """El archivo no es un CFDI válido."""
+
+
+def _dec(valor: str | None, defecto: str = "0") -> Decimal:
+    try:
+        return Decimal(valor if valor not in (None, "") else defecto)
+    except InvalidOperation:
+        return Decimal(defecto)
+
+
+def _fecha(valor: str | None) -> datetime | None:
+    if not valor:
+        return None
+    try:
+        return datetime.fromisoformat(valor[:19])
+    except ValueError:
+        return None
+
+
+def _local(tag) -> str:
+    return etree.QName(tag).localname if isinstance(tag, str) else ""
+
+
+def _hijo(nodo, nombre):
+    for h in nodo:
+        if _local(h.tag) == nombre:
+            return h
+    return None
+
+
+def _hijos(nodo, nombre):
+    return [h for h in nodo if _local(h.tag) == nombre] if nodo is not None else []
+
+
+def leer_xml(contenido: bytes, archivo: str = "") -> Factura:
+    """Convierte el contenido de un XML de CFDI en un objeto Factura."""
+    try:
+        raiz = etree.fromstring(contenido, _PARSER)
+    except etree.XMLSyntaxError as e:
+        raise ErrorLectura(f"{archivo}: el XML está mal formado ({e.msg})") from e
+
+    if _local(raiz.tag) != "Comprobante":
+        raise ErrorLectura(f"{archivo}: no es un CFDI (no tiene el nodo Comprobante)")
+
+    a = raiz.attrib
+    version = a.get("Version") or a.get("version", "")
+    emisor = _hijo(raiz, "Emisor")
+    receptor = _hijo(raiz, "Receptor")
+    if emisor is None or receptor is None:
+        raise ErrorLectura(f"{archivo}: le falta el Emisor o el Receptor")
+
+    conceptos = []
+    for c in _hijos(_hijo(raiz, "Conceptos"), "Concepto"):
+        conceptos.append(Concepto(
+            descripcion=c.get("Descripcion", ""),
+            cantidad=_dec(c.get("Cantidad"), "1"),
+            valor_unitario=_dec(c.get("ValorUnitario")),
+            importe=_dec(c.get("Importe")),
+            descuento=_dec(c.get("Descuento")),
+            clave_prod_serv=c.get("ClaveProdServ", ""),
+        ))
+
+    # Impuestos a nivel comprobante (son los que cuadran contra el total)
+    iva = otros = ret = Decimal("0")
+    tot_tras = tot_ret = None
+    imp = _hijo(raiz, "Impuestos")
+    if imp is not None:
+        if imp.get("TotalImpuestosTrasladados") is not None:
+            tot_tras = _dec(imp.get("TotalImpuestosTrasladados"))
+        if imp.get("TotalImpuestosRetenidos") is not None:
+            tot_ret = _dec(imp.get("TotalImpuestosRetenidos"))
+        for t in _hijos(_hijo(imp, "Traslados"), "Traslado"):
+            if t.get("TipoFactor") == "Exento":
+                continue
+            if t.get("Impuesto") == IMPUESTO_IVA:
+                iva += _dec(t.get("Importe"))
+            else:
+                otros += _dec(t.get("Importe"))
+        for r in _hijos(_hijo(imp, "Retenciones"), "Retencion"):
+            ret += _dec(r.get("Importe"))
+
+    uuid, fecha_timbrado = "", None
+    comp = _hijo(raiz, "Complemento")
+    if comp is not None:
+        tfd = comp.find(f"{{{NS_TFD}}}TimbreFiscalDigital")
+        if tfd is not None:
+            uuid = (tfd.get("UUID") or "").upper()
+            fecha_timbrado = _fecha(tfd.get("FechaTimbrado"))
+
+    return Factura(
+        archivo=archivo,
+        version=version,
+        uuid=uuid,
+        fecha=_fecha(a.get("Fecha")),
+        serie=a.get("Serie", ""),
+        folio=a.get("Folio", ""),
+        tipo=a.get("TipoDeComprobante", ""),
+        emisor_rfc=emisor.get("Rfc", "").upper().strip(),
+        emisor_nombre=emisor.get("Nombre", "").strip(),
+        receptor_rfc=receptor.get("Rfc", "").upper().strip(),
+        receptor_nombre=receptor.get("Nombre", "").strip(),
+        uso_cfdi=receptor.get("UsoCFDI", ""),
+        subtotal=_dec(a.get("SubTotal")),
+        descuento=_dec(a.get("Descuento")),
+        total=_dec(a.get("Total")),
+        moneda=a.get("Moneda", "MXN"),
+        tipo_cambio=_dec(a.get("TipoCambio"), "1"),
+        metodo_pago=a.get("MetodoPago", ""),
+        forma_pago=a.get("FormaPago", ""),
+        iva_trasladado=iva,
+        otros_traslados=otros,
+        retenciones=ret,
+        total_traslados_declarado=tot_tras,
+        total_retenciones_declarado=tot_ret,
+        conceptos=conceptos,
+        fecha_timbrado=fecha_timbrado,
+    )
+
+
+MAX_ARCHIVOS_ZIP = 5000
+MAX_BYTES_XML = 5 * 1024 * 1024
+
+
+def leer_archivos(archivos: list[tuple[str, bytes]]) -> tuple[list[Factura], list[str]]:
+    """Lee una lista de (nombre, contenido). Acepta XML sueltos o ZIP con XML dentro.
+
+    Devuelve las facturas leídas y la lista de errores de lectura.
+    """
+    facturas, errores = [], []
+    for nombre, contenido in archivos:
+        if nombre.lower().endswith(".zip"):
+            try:
+                with zipfile.ZipFile(io.BytesIO(contenido)) as z:
+                    xmls = [i for i in z.infolist() if i.filename.lower().endswith(".xml") and not i.is_dir()]
+                    if len(xmls) > MAX_ARCHIVOS_ZIP:
+                        errores.append(f"{nombre}: tiene más de {MAX_ARCHIVOS_ZIP} archivos")
+                        continue
+                    for info in xmls:
+                        if info.file_size > MAX_BYTES_XML:
+                            errores.append(f"{info.filename}: es demasiado grande para ser un CFDI")
+                            continue
+                        _agrega(facturas, errores, z.read(info), info.filename.split("/")[-1])
+            except zipfile.BadZipFile:
+                errores.append(f"{nombre}: el ZIP está dañado")
+        elif nombre.lower().endswith(".xml"):
+            _agrega(facturas, errores, contenido, nombre)
+        else:
+            errores.append(f"{nombre}: se ignoró (solo se aceptan .xml o .zip)")
+    return facturas, errores
+
+
+def _agrega(facturas, errores, contenido, nombre):
+    try:
+        facturas.append(leer_xml(contenido, nombre))
+    except ErrorLectura as e:
+        errores.append(str(e))
