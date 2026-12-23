@@ -3,6 +3,7 @@
 Sistema web que **valida facturas electrónicas mexicanas (CFDI 3.3 y 4.0)** y las **concilia contra el estado de cuenta bancario**. Encuentra en segundos lo que a un área contable le toma horas revisar a mano.
 
 **Demo:** https://conciliador-cfdi.onrender.com · *(el plan gratuito tarda ~1 minuto en despertar la primera vez)*
+**Versión de escritorio para Windows:** [descargar ConciliadorCFDI.exe](https://github.com/joseflm7/conciliador-cfdi/releases/latest) · tus facturas no salen de tu computadora
 
 ![Panel de resultados](docs/captura.png)
 
@@ -30,7 +31,12 @@ Hacerlo en Excel es lento y propenso a errores que después se convierten en pro
 
 **4. Reporte en Excel** con resumen, facturas, **todos los conceptos**, errores, conciliación, totales por mes, por proveedor, por cliente y **por categoría** (con gráficas), e IVA acreditable vs. trasladado.
 
-**5. Panel web**
+**5. Facturas ordenadas en carpetas**
+- Descarga un ZIP con los XML acomodados por tipo (recibidas o emitidas), mes y proveedor o cliente, con nombres claros como `2026-09-30_A-1025_PROVEEDOR_13834.08.xml`.
+- Si subes también los PDF, cada uno queda junto a su XML (los empareja por nombre de archivo o por el UUID).
+- Lo que hay que revisar queda aparte en `_Revisar`: facturas con errores, duplicadas, de otra empresa, archivos ilegibles y PDF sin XML. Un `indice.csv` dice dónde quedó cada archivo.
+
+**6. Panel web**
 - Indicadores y gráficas: gastos y ventas por mes, principales proveedores y gasto por categoría. Al dar clic en una barra se filtran sus facturas o conceptos.
 - **Buscador que revisa todo el contenido** de cada factura: proveedor, RFC, folio, UUID, productos, claves del SAT y montos. Acepta varias palabras (por ejemplo, `diésel septiembre`) y no distingue acentos.
 - **Filtros** por recibidas o emitidas, categoría, rango de fechas y rango de montos, con el total de lo filtrado y descarga en CSV.
@@ -50,11 +56,13 @@ app/
 ├── conciliacion/    motor.py (emparejamiento facturas ↔ banco)
 ├── reportes/        excel.py
 ├── analisis.py      orquesta todo y arma el resultado
+├── organizador.py   acomoda las facturas en carpetas (ZIP)
 ├── db.py            historial en SQLite (se borra a las 24 h)
 ├── main.py          API REST (FastAPI) · documentación en /docs
 └── web/             panel (HTML, CSS, JS)
-tests/               26 pruebas automatizadas (pytest)
+tests/               31 pruebas automatizadas (pytest)
 scripts/generar_ejemplo.py   genera facturas y estado de cuenta ficticios
+escritorio.py        versión de escritorio (abre el programa en tu navegador, sin internet)
 ```
 
 **Seguridad:** el XML se lee sin resolver entidades externas ni acceder a la red (protección contra ataques XXE), hay límites de tamaño por análisis y los resultados se borran solos a las 24 horas.
@@ -67,9 +75,20 @@ scripts/generar_ejemplo.py   genera facturas y estado de cuenta ficticios
 | POST | `/api/ejemplo` | Ejecuta el análisis con los datos de ejemplo |
 | GET | `/api/analisis/{id}` | Consulta un análisis |
 | GET | `/api/analisis/{id}/excel` | Descarga el reporte |
+| GET | `/api/analisis/{id}/organizado?modo=mes_contraparte` | ZIP con las facturas ordenadas (`mes`, `contraparte`) |
+| DELETE | `/api/analisis/{id}` | Borra el análisis y sus archivos |
 | GET | `/api/ejemplo/descargar` | ZIP con los archivos de ejemplo |
 
-## Ejecutar en local
+## Versión de escritorio
+
+Funciona igual que la web, pero en tu computadora: **las facturas no se suben a internet**, acepta cargas más grandes (300 MB) y guarda tus análisis 30 días con una lista de los recientes.
+
+- **Windows:** descarga `ConciliadorCFDI.exe` de [Releases](https://github.com/joseflm7/conciliador-cfdi/releases/latest) y ábrelo; se abre en tu navegador. Como el programa no está firmado, Windows puede avisar: elige *Más información* → *Ejecutar de todas formas*.
+- **Desde el código (Windows, Mac o Linux):** con Python 3.11 o más nuevo, ejecuta `iniciar-windows.bat` o `./iniciar-mac-linux.sh`.
+
+El ejecutable lo arma y lo prueba GitHub Actions (`.github/workflows/windows.yml`) con PyInstaller.
+
+## Ejecutar en local (desarrollo)
 
 ```bash
 pip install -r requirements-dev.txt
