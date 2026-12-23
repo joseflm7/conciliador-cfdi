@@ -1,0 +1,77 @@
+name: Versión para Windows
+
+# Arma ConciliadorCFDI.exe, lo prueba y lo publica en "Releases" del repositorio.
+# Se lanza a mano (Actions → Versión para Windows → Run workflow) o al crear una etiqueta v*.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Número de versión (por ejemplo v1.2.0)"
+        required: true
+        default: "v1.2.0"
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Instalar dependencias
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+
+      - name: Armar el ejecutable
+        run: >
+          pyinstaller escritorio.py --onefile --console --noconfirm --name ConciliadorCFDI
+          --add-data "app/web;app/web" --add-data "datos_ejemplo;datos_ejemplo"
+          --collect-submodules uvicorn --collect-submodules app
+
+      - name: Probar que el ejecutable funciona
+        shell: pwsh
+        run: |
+          $env:CONCILIADOR_SIN_NAVEGADOR = "1"
+          $env:CONCILIADOR_PUERTO = "8799"
+          $env:CONCILIADOR_DB = "$env:RUNNER_TEMP\prueba.sqlite3"
+          $p = Start-Process -FilePath dist\ConciliadorCFDI.exe -PassThru
+          $ok = $false
+          for ($i = 0; $i -lt 60; $i++) {
+            Start-Sleep -Seconds 2
+            try { Invoke-RestMethod http://127.0.0.1:8799/api/salud | Out-Null; $ok = $true; break } catch {}
+          }
+          if (-not $ok) { Stop-Process -Id $p.Id -Force; throw "El programa no arrancó" }
+          $r = Invoke-RestMethod -Method Post http://127.0.0.1:8799/api/ejemplo
+          Write-Host "Facturas analizadas: $($r.resumen.facturas) · conceptos: $($r.resumen.conceptos)"
+          Invoke-WebRequest "http://127.0.0.1:8799/api/analisis/$($r.id)/organizado" -OutFile "$env:RUNNER_TEMP\ordenadas.zip"
+          Invoke-WebRequest "http://127.0.0.1:8799/api/analisis/$($r.id)/excel" -OutFile "$env:RUNNER_TEMP\reporte.xlsx"
+          $cfg = Invoke-RestMethod http://127.0.0.1:8799/api/config
+          Stop-Process -Id $p.Id -Force
+          if ($r.resumen.facturas -lt 60) { throw "El análisis de ejemplo no salió completo" }
+          if ($cfg.modo -ne "local") { throw "No arrancó en modo local" }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ConciliadorCFDI-windows
+          path: dist/ConciliadorCFDI.exe
+
+      - name: Publicar en Releases
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ github.event.inputs.version || github.ref_name }}
+        run: |
+          NOTAS="Versión de escritorio para Windows. Descarga ConciliadorCFDI.exe y ábrelo: se abre en tu navegador y tus facturas se procesan en tu computadora, sin subirse a internet. Windows puede mostrar un aviso porque el programa no está firmado: elige 'Más información' y luego 'Ejecutar de todas formas'."
+          if gh release view "$VERSION" > /dev/null 2>&1; then
+            gh release upload "$VERSION" dist/ConciliadorCFDI.exe --clobber
+          else
+            gh release create "$VERSION" dist/ConciliadorCFDI.exe --target "$GITHUB_SHA" --title "Conciliador CFDI $VERSION" --notes "$NOTAS" --latest
+          fi
