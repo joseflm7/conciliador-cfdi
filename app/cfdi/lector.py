@@ -177,31 +177,65 @@ MAX_ARCHIVOS_ZIP = 5000
 MAX_BYTES_XML = 5 * 1024 * 1024
 
 
+MAX_BYTES_DESCOMPRIMIDO = 400 * 1024 * 1024  # protección contra "bombas zip"
+
+
+def expandir_archivos(archivos: list[tuple[str, bytes]]) -> tuple[list[tuple[str, bytes]], list[tuple[str, bytes]], list[str]]:
+    """Separa lo que se subió en XML y PDF, abriendo los ZIP. Devuelve (xmls, pdfs, errores)."""
+    xmls, pdfs, errores = [], [], []
+    usados: set[str] = set()
+
+    def unico(nombre: str) -> str:
+        """Dos archivos con el mismo nombre (en distintas carpetas del ZIP) no deben pisarse."""
+        candidato, n = nombre, 2
+        while candidato.lower() in usados:
+            base, _, ext = nombre.rpartition(".")
+            candidato = f"{base} ({n}).{ext}"
+            n += 1
+        usados.add(candidato.lower())
+        return candidato
+
+    for nombre, contenido in archivos:
+        bajo = nombre.lower()
+        if bajo.endswith(".zip"):
+            try:
+                with zipfile.ZipFile(io.BytesIO(contenido)) as z:
+                    dentro = [i for i in z.infolist() if not i.is_dir() and i.filename.lower().endswith((".xml", ".pdf"))
+                              and "__MACOSX" not in i.filename]
+                    if len(dentro) > MAX_ARCHIVOS_ZIP:
+                        errores.append(f"{nombre}: tiene más de {MAX_ARCHIVOS_ZIP} archivos")
+                        continue
+                    if sum(i.file_size for i in dentro) > MAX_BYTES_DESCOMPRIMIDO:
+                        errores.append(f"{nombre}: descomprimido pesa demasiado")
+                        continue
+                    for info in dentro:
+                        corto = unico(info.filename.split("/")[-1])
+                        if info.filename.lower().endswith(".pdf"):
+                            pdfs.append((corto, z.read(info)))
+                        elif info.file_size > MAX_BYTES_XML:
+                            errores.append(f"{corto}: es demasiado grande para ser un CFDI")
+                        else:
+                            xmls.append((corto, z.read(info)))
+            except zipfile.BadZipFile:
+                errores.append(f"{nombre}: el ZIP está dañado")
+        elif bajo.endswith(".xml"):
+            xmls.append((unico(nombre), contenido))
+        elif bajo.endswith(".pdf"):
+            pdfs.append((unico(nombre), contenido))
+        else:
+            errores.append(f"{nombre}: se ignoró (solo se aceptan .xml, .pdf o .zip)")
+    return xmls, pdfs, errores
+
+
 def leer_archivos(archivos: list[tuple[str, bytes]]) -> tuple[list[Factura], list[str]]:
-    """Lee una lista de (nombre, contenido). Acepta XML sueltos o ZIP con XML dentro.
+    """Lee una lista de (nombre, contenido). Acepta XML sueltos o ZIP con XML dentro (los PDF se ignoran aquí).
 
     Devuelve las facturas leídas y la lista de errores de lectura.
     """
-    facturas, errores = [], []
-    for nombre, contenido in archivos:
-        if nombre.lower().endswith(".zip"):
-            try:
-                with zipfile.ZipFile(io.BytesIO(contenido)) as z:
-                    xmls = [i for i in z.infolist() if i.filename.lower().endswith(".xml") and not i.is_dir()]
-                    if len(xmls) > MAX_ARCHIVOS_ZIP:
-                        errores.append(f"{nombre}: tiene más de {MAX_ARCHIVOS_ZIP} archivos")
-                        continue
-                    for info in xmls:
-                        if info.file_size > MAX_BYTES_XML:
-                            errores.append(f"{info.filename}: es demasiado grande para ser un CFDI")
-                            continue
-                        _agrega(facturas, errores, z.read(info), info.filename.split("/")[-1])
-            except zipfile.BadZipFile:
-                errores.append(f"{nombre}: el ZIP está dañado")
-        elif nombre.lower().endswith(".xml"):
-            _agrega(facturas, errores, contenido, nombre)
-        else:
-            errores.append(f"{nombre}: se ignoró (solo se aceptan .xml o .zip)")
+    xmls, _, errores = expandir_archivos(archivos)
+    facturas = []
+    for nombre, contenido in xmls:
+        _agrega(facturas, errores, contenido, nombre)
     return facturas, errores
 
 
