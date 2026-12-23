@@ -24,9 +24,18 @@ Hacerlo en Excel es lento y propenso a errores que después se convierten en pro
 - Empareja gastos con cargos y ventas con abonos por **monto, fecha y evidencia en la descripción** (RFC, nombre, folio o UUID), asignando primero los pares más seguros y sin usar un movimiento dos veces.
 - Clasifica cada factura y movimiento: *conciliada*, *probable*, *monto diferente* (anticipos o pagos parciales), *sin movimiento* y *sin factura*, con una sugerencia de qué hacer (por ejemplo, “comisión bancaria” o “pedir la factura al proveedor”).
 
-**3. Reporte en Excel** con resumen, facturas, errores, conciliación, totales por mes (con gráfica), por proveedor y por cliente, e IVA acreditable vs. trasladado.
+**3. Organiza el detalle de cada factura**
+- Extrae cada concepto (descripción, clave del SAT, cantidad, unidad, precio, importe e IVA), los datos de emisor y receptor con su régimen fiscal, y la forma, el método y el uso del CFDI con su nombre legible.
+- Clasifica cada concepto por su **clave de producto o servicio del SAT** (combustibles, renta, software, fletes…) para saber **en qué se gasta**.
 
-**4. Panel web** con indicadores, gráficas y tablas con búsqueda y filtros. Cada análisis tiene su enlace para volver a abrirlo.
+**4. Reporte en Excel** con resumen, facturas, **todos los conceptos**, errores, conciliación, totales por mes, por proveedor, por cliente y **por categoría** (con gráficas), e IVA acreditable vs. trasladado.
+
+**5. Panel web**
+- Indicadores y gráficas: gastos y ventas por mes, principales proveedores y gasto por categoría. Al dar clic en una barra se filtran sus facturas o conceptos.
+- **Buscador que revisa todo el contenido** de cada factura: proveedor, RFC, folio, UUID, productos, claves del SAT y montos. Acepta varias palabras (por ejemplo, `diésel septiembre`) y no distingue acentos.
+- **Filtros** por recibidas o emitidas, categoría, rango de fechas y rango de montos, con el total de lo filtrado y descarga en CSV.
+- **Ficha de cada factura** con todos sus datos, conceptos, errores y su movimiento en el banco; se recorre con las flechas del teclado.
+- Cada análisis tiene su enlace para volver a abrirlo.
 
 ## Tecnologías
 
@@ -36,7 +45,7 @@ Python 3.13 · FastAPI · pandas · lxml · openpyxl · SQLite · JavaScript · 
 
 ```
 app/
-├── cfdi/            lector.py (XML → objetos) · validador.py (reglas)
+├── cfdi/            lector.py (XML → objetos) · validador.py (reglas) · catalogos.py (catálogos del SAT)
 ├── banco/           lector.py (CSV/Excel de cualquier banco → movimientos)
 ├── conciliacion/    motor.py (emparejamiento facturas ↔ banco)
 ├── reportes/        excel.py
@@ -44,7 +53,7 @@ app/
 ├── db.py            historial en SQLite (se borra a las 24 h)
 ├── main.py          API REST (FastAPI) · documentación en /docs
 └── web/             panel (HTML, CSS, JS)
-tests/               21 pruebas automatizadas (pytest)
+tests/               26 pruebas automatizadas (pytest)
 scripts/generar_ejemplo.py   genera facturas y estado de cuenta ficticios
 ```
 
