@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- DATOS FICTICIOS DE EJEMPLO: no es una factura real ni válida ante el SAT -->
+<cfdi:Comprobante xmlns:cfdi="http://www.sat.gob.mx/cfd/4" Version="4.0" Serie="A" Folio="1019"
+  Fecha="2026-09-17T14:00:00" SubTotal="22000.69" Moneda="MXN" Total="23174.05"
+  TipoDeComprobante="I" Exportacion="01" MetodoPago="PUE" FormaPago="03" LugarExpedicion="91700">
+  <cfdi:Emisor Rfc="RAD190909MN6" Nombre="RENTAS Y ARRENDAMIENTOS DEMO" RegimenFiscal="601"/>
+  <cfdi:Receptor Rfc="EDG190215AB1" Nombre="EMPRESA DEMO DEL GOLFO" UsoCFDI="G03" DomicilioFiscalReceptor="91700" RegimenFiscalReceptor="601"/>
+  <cfdi:Conceptos>
+    <cfdi:Concepto ClaveProdServ="01010101" Cantidad="1" ClaveUnidad="E48" Descripcion="Renta de bodega" ValorUnitario="22000.69" Importe="22000.69" ObjetoImp="02"/>
+  </cfdi:Conceptos>
+  <cfdi:Impuestos TotalImpuestosTrasladados="3520.11" TotalImpuestosRetenidos="2346.75">
+    <cfdi:Retenciones><cfdi:Retencion Impuesto="002" Importe="2346.75"/></cfdi:Retenciones>
+    <cfdi:Traslados><cfdi:Traslado Base="22000.69" Impuesto="002" TipoFactor="Tasa" TasaOCuota="0.160000" Importe="3520.11"/></cfdi:Traslados>
+  </cfdi:Impuestos>
+  <cfdi:Complemento>
+    <tfd:TimbreFiscalDigital xmlns:tfd="http://www.sat.gob.mx/TimbreFiscalDigital" Version="1.1"
+      UUID="3911C9B0-8BB9-C912-2286-7C53F000E394" FechaTimbrado="2026-09-17T14:03:00"
+      RfcProvCertif="SAT970701NN3" NoCertificadoSAT="00000000000000000000"/>
+  </cfdi:Complemento>
+</cfdi:Comprobante>

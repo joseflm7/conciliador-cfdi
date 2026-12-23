@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- DATOS FICTICIOS DE EJEMPLO: no es una factura real ni válida ante el SAT -->
+<cfdi:Comprobante xmlns:cfdi="http://www.sat.gob.mx/cfd/4" Version="4.0" Serie="A" Folio="1057"
+  Fecha="2026-09-14T12:00:00" SubTotal="3200.00" Moneda="MXN" Total="3812.00"
+  TipoDeComprobante="I" Exportacion="01" MetodoPago="PUE" FormaPago="03" LugarExpedicion="91700">
+  <cfdi:Emisor Rfc="PDE180410KL2" Nombre="PAPELERIA DEMO ESTRELLA" RegimenFiscal="601"/>
+  <cfdi:Receptor Rfc="EDG190215AB1" Nombre="EMPRESA DEMO DEL GOLFO" UsoCFDI="G03" DomicilioFiscalReceptor="91700" RegimenFiscalReceptor="601"/>
+  <cfdi:Conceptos>
+    <cfdi:Concepto ClaveProdServ="01010101" Cantidad="1" ClaveUnidad="E48" Descripcion="Tóner para impresora" ValorUnitario="3200.00" Importe="3200.00" ObjetoImp="02"/>
+  </cfdi:Conceptos>
+  <cfdi:Impuestos TotalImpuestosTrasladados="512.00">
+    <cfdi:Traslados><cfdi:Traslado Base="3200.00" Impuesto="002" TipoFactor="Tasa" TasaOCuota="0.160000" Importe="512.00"/></cfdi:Traslados>
+  </cfdi:Impuestos>
+  <cfdi:Complemento>
+    <tfd:TimbreFiscalDigital xmlns:tfd="http://www.sat.gob.mx/TimbreFiscalDigital" Version="1.1"
+      UUID="385D1C97-7687-A074-CE6E-C4AB324CE2DD" FechaTimbrado="2026-09-14T12:03:00"
+      RfcProvCertif="SAT970701NN3" NoCertificadoSAT="00000000000000000000"/>
+  </cfdi:Complemento>
+</cfdi:Comprobante>

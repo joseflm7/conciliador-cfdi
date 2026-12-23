@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- DATOS FICTICIOS DE EJEMPLO: no es una factura real ni válida ante el SAT -->
+<cfdi:Comprobante xmlns:cfdi="http://www.sat.gob.mx/cfd/4" Version="4.0" Serie="A" Folio="1004"
+  Fecha="2026-07-07T13:00:00" SubTotal="7120.35" Moneda="MXN" Total="8259.61"
+  TipoDeComprobante="I" Exportacion="01" MetodoPago="PUE" FormaPago="03" LugarExpedicion="91700">
+  <cfdi:Emisor Rfc="CLD150630PO5" Nombre="COMBUSTIBLES Y LUBRICANTES DEMO" RegimenFiscal="601"/>
+  <cfdi:Receptor Rfc="EDG190215AB1" Nombre="EMPRESA DEMO DEL GOLFO" UsoCFDI="G03" DomicilioFiscalReceptor="91700" RegimenFiscalReceptor="601"/>
+  <cfdi:Conceptos>
+    <cfdi:Concepto ClaveProdServ="01010101" Cantidad="1" ClaveUnidad="E48" Descripcion="Diésel para unidades" ValorUnitario="7120.35" Importe="7120.35" ObjetoImp="02"/>
+  </cfdi:Conceptos>
+  <cfdi:Impuestos TotalImpuestosTrasladados="1139.26">
+    <cfdi:Traslados><cfdi:Traslado Base="7120.35" Impuesto="002" TipoFactor="Tasa" TasaOCuota="0.160000" Importe="1139.26"/></cfdi:Traslados>
+  </cfdi:Impuestos>
+  <cfdi:Complemento>
+    <tfd:TimbreFiscalDigital xmlns:tfd="http://www.sat.gob.mx/TimbreFiscalDigital" Version="1.1"
+      UUID="CE1D62E0-5B4C-8012-EDE7-BD0CFFB88309" FechaTimbrado="2026-07-07T13:03:00"
+      RfcProvCertif="SAT970701NN3" NoCertificadoSAT="00000000000000000000"/>
+  </cfdi:Complemento>
+</cfdi:Comprobante>

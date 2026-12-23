@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- DATOS FICTICIOS DE EJEMPLO: no es una factura real ni válida ante el SAT -->
+<cfdi:Comprobante xmlns:cfdi="http://www.sat.gob.mx/cfd/4" Version="4.0" Serie="A" Folio="1034"
+  Fecha="2026-11-22T12:00:00" SubTotal="1899.97" Moneda="MXN" Total="2203.97"
+  TipoDeComprobante="I" Exportacion="01" MetodoPago="PUE" FormaPago="03" LugarExpedicion="91700">
+  <cfdi:Emisor Rfc="TEL160314BV7" Nombre="TELECOMUNICACIONES DEMO" RegimenFiscal="601"/>
+  <cfdi:Receptor Rfc="EDG190215AB1" Nombre="EMPRESA DEMO DEL GOLFO" UsoCFDI="G03" DomicilioFiscalReceptor="91700" RegimenFiscalReceptor="601"/>
+  <cfdi:Conceptos>
+    <cfdi:Concepto ClaveProdServ="01010101" Cantidad="1" ClaveUnidad="E48" Descripcion="Internet y telefonía" ValorUnitario="1899.97" Importe="1899.97" ObjetoImp="02"/>
+  </cfdi:Conceptos>
+  <cfdi:Impuestos TotalImpuestosTrasladados="304.00">
+    <cfdi:Traslados><cfdi:Traslado Base="1899.97" Impuesto="002" TipoFactor="Tasa" TasaOCuota="0.160000" Importe="304.00"/></cfdi:Traslados>
+  </cfdi:Impuestos>
+  <cfdi:Complemento>
+    <tfd:TimbreFiscalDigital xmlns:tfd="http://www.sat.gob.mx/TimbreFiscalDigital" Version="1.1"
+      UUID="05E1DDFB-3C37-BB01-18B0-F10E0EABF949" FechaTimbrado="2026-11-22T12:03:00"
+      RfcProvCertif="SAT970701NN3" NoCertificadoSAT="00000000000000000000"/>
+  </cfdi:Complemento>
+</cfdi:Comprobante>
