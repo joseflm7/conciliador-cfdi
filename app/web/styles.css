@@ -171,3 +171,13 @@ td.nw { white-space: nowrap; }
 .recientes li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; font-size: 14px; }
 .recientes li a { text-decoration: none; color: var(--text); font-weight: 600; }
 .recientes li .sub { margin: 0; }
+
+th.sel, td.sel { width: 34px; text-align: center; cursor: pointer; }
+td.sel input, th.sel input { width: 16px; height: 16px; cursor: pointer; accent-color: var(--s1); }
+tr.marcada > td { background: var(--accent-soft); }
+.seleccion { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 12px; margin-bottom: 10px; border: 1px solid var(--s1); border-radius: 8px; background: var(--accent-soft); font-size: 14px; font-weight: 600; }
+.btn.mini.primario { background: var(--s1); border-color: var(--s1); color: #fff; }
+.det-desc { display: flex; gap: 6px; margin-left: auto; }
+.det-barra .cerrar { margin-left: 0; }
+a.btn.mini { text-decoration: none; display: inline-flex; align-items: center; }
+@media (max-width: 640px) { .det-barra { flex-wrap: wrap; } .det-desc { margin-left: 0; order: 5; width: 100%; } }

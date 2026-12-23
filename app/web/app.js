@@ -98,6 +98,7 @@ function muestra(r) {
   if (s.rfc_detectado) {
     aviso.textContent = `Tomamos ${s.rfc_empresa} como tu empresa porque es el RFC que más se repite. Si tu RFC es otro, escríbelo arriba y vuelve a analizar.`;
   }
+  seleccion.clear();
   preparaIndices(r);
   llenaCategorias(r);
   limpiaFiltros(false);
@@ -364,6 +365,7 @@ function cambiaTab(nuevo) {
   $('#buscar').placeholder = PLACEHOLDER[tab];
   $('#avanzado').hidden = !VISTAS[tab].avanzado;
   pintaTabla();
+  pintaSeleccion();
 }
 document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => cambiaTab(b.dataset.tab)));
 $('#buscar').addEventListener('input', pintaTabla);
@@ -413,16 +415,37 @@ function pintaTabla() {
   const filas = base.filter(x => filtro === 'todos' || campo(x) === filtro);
   filasActuales = filas;
   const MAX = 500;
-  $('#tabla').innerHTML = `<thead><tr>${v.cols.map(c => `<th${c[2] === 'num' ? ' class="num"' : ''}>${c[0]}</th>`).join('')}</tr></thead>
-    <tbody>${filas.slice(0, MAX).map((x, i) => {
+  const conCasillas = tab === 'facturas';
+  const visibles = filas.slice(0, MAX);
+  const todasMarcadas = conCasillas && filas.length > 0 && filas.every(f => seleccion.has(f.archivo));
+  $('#tabla').innerHTML = `<thead><tr>${conCasillas ? `<th class="sel"><input type="checkbox" id="sel-todas" aria-label="Seleccionar todas las facturas filtradas"${todasMarcadas ? ' checked' : ''}></th>` : ''}${v.cols.map(c => `<th${c[2] === 'num' ? ' class="num"' : ''}>${c[0]}</th>`).join('')}</tr></thead>
+    <tbody>${visibles.map((x, i) => {
       const abre = v.abre(x) && indiceFacturas.has(v.abre(x));
-      return `<tr${abre ? ` class="abre" tabindex="0" data-i="${i}" title="Ver detalle de la factura"` : ''}>${v.cols.map(c => `<td class="${c[2] || ''}">${c[1](x)}</td>`).join('')}</tr>`;
+      const casilla = conCasillas ? `<td class="sel"><input type="checkbox" data-a="${esc(x.archivo)}" aria-label="Seleccionar factura ${esc(x.folio)}"${seleccion.has(x.archivo) ? ' checked' : ''}></td>` : '';
+      return `<tr${abre ? ` class="abre${conCasillas && seleccion.has(x.archivo) ? ' marcada' : ''}" tabindex="0" data-i="${i}" title="Ver detalle de la factura"` : ''}>${casilla}${v.cols.map(c => `<td class="${c[2] || ''}">${c[1](x)}</td>`).join('')}</tr>`;
     }).join('')}</tbody>`;
   $('#tabla').querySelectorAll('tr.abre').forEach(tr => {
     const abrir = () => abreDetalle(v.abre(filas[Number(tr.dataset.i)]));
-    tr.addEventListener('click', abrir);
-    tr.addEventListener('keydown', e => { if (e.key === 'Enter') abrir(); });
+    tr.addEventListener('click', e => { if (!e.target.closest('td.sel')) abrir(); });
+    tr.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target === tr) abrir(); });
   });
+  if (conCasillas) {
+    $('#tabla').querySelectorAll('td.sel').forEach(td => td.addEventListener('click', e => {
+      if (e.target.tagName !== 'INPUT') td.querySelector('input').click();
+    }));
+    $('#tabla').querySelectorAll('tbody input[type=checkbox]').forEach(cb => cb.addEventListener('change', () => {
+      cb.checked ? seleccion.add(cb.dataset.a) : seleccion.delete(cb.dataset.a);
+      cb.closest('tr').classList.toggle('marcada', cb.checked);
+      pintaSeleccion();
+      const sa = $('#sel-todas');
+      if (sa) sa.checked = filas.every(f => seleccion.has(f.archivo));
+    }));
+    $('#sel-todas').addEventListener('change', e => {
+      filas.forEach(f => (e.target.checked ? seleccion.add(f.archivo) : seleccion.delete(f.archivo)));
+      pintaTabla();
+    });
+  }
+  pintaSeleccion();
   $('#vacio').hidden = filas.length > 0;
 
   // Resumen de lo que se ve
@@ -464,6 +487,57 @@ $('#btn-csv').addEventListener('click', () => {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 });
+
+// ---------- Facturas seleccionadas ----------
+const seleccion = new Set();
+
+function pintaSeleccion() {
+  const n = seleccion.size;
+  $('#seleccion').hidden = n === 0 || tab !== 'facturas';
+  if (!n) return;
+  const total = [...seleccion].reduce((s, a) => s + (indiceFacturas.get(a)?.total_mxn || 0), 0);
+  $('#sel-texto').textContent = `${n} ${n === 1 ? 'factura seleccionada' : 'facturas seleccionadas'} · ${mxn.format(total)}`;
+}
+
+function nombreDeRespuesta(res, porDefecto) {
+  const cd = res.headers.get('Content-Disposition') || '';
+  const utf = cd.match(/filename\*=UTF-8''([^;]+)/i);
+  if (utf) return decodeURIComponent(utf[1]);
+  const simple = cd.match(/filename="([^"]+)"/i);
+  return simple ? simple[1] : porDefecto;
+}
+
+async function descargaSeleccion(formato, boton) {
+  if (!datos || !seleccion.size) return;
+  const texto = boton.textContent;
+  boton.disabled = true;
+  boton.textContent = 'Preparando…';
+  try {
+    const res = await fetch(`/api/analisis/${datos.id}/facturas`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ archivos: [...seleccion], formato }),
+    });
+    if (!res.ok) {
+      let msg = `Error ${res.status}`;
+      try { msg = (await res.json()).detail || msg; } catch { /* sin detalle */ }
+      throw new Error(msg);
+    }
+    const blob = await res.blob();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = nombreDeRespuesta(res, `facturas.${formato === 'excel' ? 'xlsx' : formato === 'xml' ? 'zip' : 'pdf'}`);
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  } catch (err) {
+    muestraError(err.message);
+    $('#error').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  } finally {
+    boton.disabled = false;
+    boton.textContent = texto;
+  }
+}
+document.querySelectorAll('[data-sel-formato]').forEach(b => b.addEventListener('click', () => descargaSeleccion(b.dataset.selFormato, b)));
+$('#sel-limpiar').addEventListener('click', () => { seleccion.clear(); pintaTabla(); });
 
 // ---------- Detalle de una factura ----------
 const dlg = $('#detalle');
@@ -529,6 +603,10 @@ function pintaDetalle(archivo) {
       ${cd.descripcion_banco ? `<p class="sub">Movimiento del ${fecha(cd.fecha_banco)}: ${esc(cd.descripcion_banco)} · ${din(cd.monto_banco)}</p>` : ''}</section>` : ''}
   `;
   $('#det-pos').textContent = detalleLista.length > 1 ? `${detalleIdx + 1} de ${detalleLista.length}` : '';
+  const base = `/api/analisis/${datos.id}/factura?archivo=${encodeURIComponent(archivo)}&formato=`;
+  $('#det-pdf').href = base + 'pdf';
+  $('#det-excel').href = base + 'excel';
+  $('#det-xml').href = base + 'xml';
   $('#det-ant').disabled = detalleIdx <= 0;
   $('#det-sig').disabled = detalleIdx < 0 || detalleIdx >= detalleLista.length - 1;
   const cu = $('#copiar-uuid');

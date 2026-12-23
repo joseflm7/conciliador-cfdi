@@ -143,6 +143,15 @@
           <button type="button" class="btn mini" id="btn-csv">Descargar lo filtrado (CSV)</button>
         </span>
       </div>
+      <div class="seleccion" id="seleccion" hidden>
+        <span id="sel-texto"></span>
+        <span class="barra-acc">
+          <button type="button" class="btn mini primario" data-sel-formato="pdf">Reporte PDF</button>
+          <button type="button" class="btn mini" data-sel-formato="excel">Excel</button>
+          <button type="button" class="btn mini" data-sel-formato="xml">XML (ZIP)</button>
+          <button type="button" class="btn mini" id="sel-limpiar">Quitar selección</button>
+        </span>
+      </div>
       <div class="tabla-wrap"><table id="tabla"></table></div>
       <p class="vacio" id="vacio" hidden>No hay resultados con esos filtros.</p>
     </article>
@@ -154,6 +163,11 @@
     <button type="button" class="btn mini" id="det-ant" aria-label="Factura anterior">‹ Anterior</button>
     <span id="det-pos" class="sub"></span>
     <button type="button" class="btn mini" id="det-sig" aria-label="Factura siguiente">Siguiente ›</button>
+    <span class="det-desc">
+      <a class="btn mini" id="det-pdf" href="#" download title="Reporte de esta factura listo para imprimir o enviar">Reporte PDF</a>
+      <a class="btn mini" id="det-excel" href="#" download title="Datos y conceptos de esta factura en Excel">Excel</a>
+      <a class="btn mini" id="det-xml" href="#" download title="El XML original de esta factura">XML original</a>
+    </span>
     <button type="button" class="btn mini cerrar" id="det-cerrar" aria-label="Cerrar">Cerrar ✕</button>
   </div>
   <div id="det-cuerpo"></div>
