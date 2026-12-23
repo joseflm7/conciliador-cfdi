@@ -30,6 +30,72 @@ PROVEEDORES = [
     ("TEL160314BV7", "TELECOMUNICACIONES DEMO", "Internet y telefonía", (1899, 1899)),
     ("MDP210505CX8", "MANTENIMIENTO DEMO PROFESIONAL", "Mantenimiento de montacargas", (4000, 15000)),
 ]
+# Partidas de cada factura: (ClaveProdServ, ClaveUnidad, Unidad, descripción, parte del importe, precio aproximado)
+PARTIDAS = {
+    "PAPELERIA DEMO ESTRELLA": [
+        ("14111507", "H87", "Caja", "Papel bond tamaño carta, caja con 10 paquetes", Decimal("0.45"), 780),
+        ("44121707", "H87", "Pieza", "Bolígrafos tinta azul, paquete con 12", Decimal("0.15"), 95),
+        ("44103103", "H87", "Pieza", "Tóner para impresora láser", Decimal("0.40"), 1450),
+    ],
+    "TRANSPORTES DEMO DEL MAR": [
+        ("78101802", "E48", "Servicio", "Servicio de flete terrestre Veracruz–CDMX", Decimal("0.88"), 0),
+        ("84131501", "E48", "Servicio", "Seguro de mercancía en tránsito", Decimal("0.12"), 0),
+    ],
+    "SOLUCIONES INFORMATICAS DEMO": [
+        ("43231513", "E48", "Servicio", "Licencias de software de gestión (mensual)", Decimal("0.60"), 0),
+        ("81111811", "E48", "Servicio", "Soporte técnico y mantenimiento de equipos", Decimal("0.40"), 0),
+    ],
+    "COMBUSTIBLES Y LUBRICANTES DEMO": [
+        ("15101505", "LTR", "Litro", "Diésel para unidades de reparto", Decimal("0.92"), 24.5),
+        ("15121501", "LTR", "Litro", "Aceite lubricante para motor", Decimal("0.08"), 180),
+    ],
+    "RENTAS Y ARRENDAMIENTOS DEMO": [
+        ("80131502", "E48", "Servicio", "Renta mensual de bodega", Decimal("1"), 0),
+    ],
+    "TELECOMUNICACIONES DEMO": [
+        ("83121703", "E48", "Servicio", "Internet de fibra óptica 500 Mbps", Decimal("0.68"), 0),
+        ("83111603", "E48", "Servicio", "Telefonía fija empresarial", Decimal("0.32"), 0),
+    ],
+    "MANTENIMIENTO DEMO PROFESIONAL": [
+        ("73152108", "E48", "Servicio", "Mantenimiento preventivo de montacargas", Decimal("0.70"), 0),
+        ("24101603", "H87", "Pieza", "Refacciones para montacargas", Decimal("0.30"), 650),
+    ],
+    "Venta de mercancía": [
+        ("50161813", "XBX", "Caja", "Abarrotes surtidos, caja", Decimal("0.50"), 640),
+        ("50202306", "XBX", "Caja", "Bebidas embotelladas, caja con 24", Decimal("0.30"), 310),
+        ("47131811", "XBX", "Caja", "Detergente y artículos de limpieza, caja", Decimal("0.20"), 520),
+    ],
+    "Suministro de insumos": [
+        ("50201706", "KGM", "Kilogramo", "Café de grano tostado", Decimal("0.45"), 290),
+        ("14111704", "XBX", "Caja", "Servilletas y papel higiénico, caja", Decimal("0.25"), 410),
+        ("47131811", "XBX", "Caja", "Artículos de limpieza, caja", Decimal("0.30"), 520),
+    ],
+}
+UNICAS = {  # partidas de las facturas de error
+    "Tóner para impresora": ("44103103", "H87", "Pieza", 1),
+    "Licencia anual": ("43231513", "E48", "Servicio", 1),
+    "Flete local": ("78101802", "E48", "Servicio", 1),
+    "Refacciones": ("24101603", "H87", "Pieza", 1),
+    "Servicio en la nube": ("81112003", "E48", "Servicio", 1),
+}
+
+
+def partidas(desc, importe, clave_partidas=None):
+    """Divide un importe en partidas con clave del SAT, sin usar números aleatorios."""
+    importe = q(importe)
+    plan = PARTIDAS.get(clave_partidas or desc)
+    if not plan:
+        clave, cu, u, cant = UNICAS.get(desc, ("01010101", "E48", "Servicio", 1))
+        return [(clave, cu, u, desc, Decimal(cant), importe)]
+    filas, acumulado = [], Decimal("0")
+    for i, (clave, cu, u, d, parte, precio) in enumerate(plan):
+        monto = importe - acumulado if i == len(plan) - 1 else q(importe * parte)
+        acumulado += monto
+        cant = Decimal(str(round(float(monto) / precio, 2) if cu in ("LTR", "KGM") else max(1, round(float(monto) / precio)))) if precio else Decimal(1)
+        filas.append((clave, cu, u, d, cant, monto))
+    return filas
+
+
 CLIENTES = [
     ("CMD180101AA1", "COMERCIAL MAYORISTA DEMO", "Venta de mercancía"),
     ("ADS190707BB2", "AUTOSERVICIO DEMO DEL SURESTE", "Venta de mercancía"),
@@ -48,16 +114,22 @@ def xml_cfdi(*, version="4.0", uid, fecha, serie, folio, emisor, receptor, conce
              metodo="PUE", forma="03", moneda="MXN", tipo_cambio=None, total_override=None, retencion=None,
              sin_timbre=False) -> str:
     ns = "http://www.sat.gob.mx/cfd/4" if version == "4.0" else "http://www.sat.gob.mx/cfd/3"
-    subtotal = sum(q(c[1]) for c in conceptos)
+    subtotal = sum(q(c[5]) for c in conceptos)
     iva = q(subtotal * iva_tasa)
     ret = q(subtotal * retencion) if retencion else Decimal("0")
     total = subtotal + iva - ret
     if total_override is not None:
         total = q(total_override)
     tc = f' TipoCambio="{tipo_cambio}"' if tipo_cambio else ""
-    concs = "\n".join(
-        f'    <cfdi:Concepto ClaveProdServ="01010101" Cantidad="1" ClaveUnidad="E48" Descripcion="{d}" '
-        f'ValorUnitario="{q(i)}" Importe="{q(i)}" ObjetoImp="02"/>' for d, i in conceptos)
+    def concepto(clave, cu, u, d, cant, imp):
+        vu = (imp / cant).quantize(Decimal("0.000001"), ROUND_HALF_UP)
+        iva_c = q(imp * iva_tasa)
+        return (f'    <cfdi:Concepto ClaveProdServ="{clave}" Cantidad="{cant}" ClaveUnidad="{cu}" Unidad="{u}" '
+                f'Descripcion="{d}" ValorUnitario="{vu}" Importe="{q(imp)}" ObjetoImp="02">\n'
+                f'      <cfdi:Impuestos><cfdi:Traslados><cfdi:Traslado Base="{q(imp)}" Impuesto="002" TipoFactor="Tasa" '
+                f'TasaOCuota="{iva_tasa:.6f}" Importe="{iva_c}"/></cfdi:Traslados></cfdi:Impuestos>\n'
+                f'    </cfdi:Concepto>')
+    concs = "\n".join(concepto(*c) for c in conceptos)
     rets = (f'\n    <cfdi:Retenciones><cfdi:Retencion Impuesto="002" Importe="{ret}"/></cfdi:Retenciones>'
             if ret else "")
     tot_ret = f' TotalImpuestosRetenidos="{ret}"' if ret else ""
@@ -109,7 +181,7 @@ def main():
             folio = str(1000 + n)
             ret = Decimal("0.106667") if nombre.startswith("RENTAS") else None
             xml = xml_cfdi(uid=uid, fecha=fecha, serie="A", folio=folio, emisor=(rfc, nombre),
-                           receptor=EMPRESA[:2], conceptos=[(desc, importe)], retencion=ret)
+                           receptor=EMPRESA[:2], conceptos=partidas(desc, importe, nombre), retencion=ret)
             guarda(f"gasto_{n:03d}_{rfc}.xml", xml)
             subtotal = q(importe)
             total = subtotal + q(subtotal * Decimal("0.16")) - (q(subtotal * ret) if ret else 0)
@@ -137,7 +209,7 @@ def main():
         folio = str(5000 + k)
         metodo, forma = ("PPD", "99") if k % 4 == 0 else ("PUE", "03")
         xml = xml_cfdi(uid=uid, fecha=fecha, serie="V", folio=folio, emisor=EMPRESA[:2], receptor=(rfc, nombre),
-                       conceptos=[(desc, importe)], metodo=metodo, forma=forma)
+                       conceptos=partidas(desc, importe), metodo=metodo, forma=forma)
         guarda(f"venta_{n:03d}_{rfc}.xml", xml)
         total = q(importe) + q(q(importe) * Decimal("0.16"))
         if random.random() < 0.85:
@@ -157,7 +229,7 @@ def main():
     fecha = datetime(2026, 9, 14, 12, 0)
     guarda(f"gasto_{n:03d}_TOTAL_MAL.xml", xml_cfdi(
         uid=str(uuidlib.UUID(int=random.getrandbits(128))).upper(), fecha=fecha, serie="A", folio=str(1000 + n),
-        emisor=PROVEEDORES[0][:2], receptor=EMPRESA[:2], conceptos=[("Tóner para impresora", Decimal("3200"))],
+        emisor=PROVEEDORES[0][:2], receptor=EMPRESA[:2], conceptos=partidas("Tóner para impresora", Decimal("3200")),
         total_override=Decimal("3812.00")))
     errores.append("total mal calculado")
     # 3. Factura a nombre de otra empresa
@@ -165,27 +237,27 @@ def main():
     guarda(f"gasto_{n:03d}_OTRA_EMPRESA.xml", xml_cfdi(
         uid=str(uuidlib.UUID(int=random.getrandbits(128))).upper(), fecha=datetime(2026, 10, 3, 9, 0), serie="A",
         folio=str(1000 + n), emisor=PROVEEDORES[2][:2], receptor=("OED050505XY9", "OTRA EMPRESA DEMO"),
-        conceptos=[("Licencia anual", Decimal("7400"))]))
+        conceptos=partidas("Licencia anual", Decimal("7400"))))
     errores.append("factura de otra empresa")
     # 4. CFDI 3.3 (ya no vigente)
     n += 1
     guarda(f"gasto_{n:03d}_CFDI33.xml", xml_cfdi(
         version="3.3", uid=str(uuidlib.UUID(int=random.getrandbits(128))).upper(), fecha=datetime(2026, 8, 20, 9, 0),
         serie="A", folio=str(1000 + n), emisor=PROVEEDORES[1][:2], receptor=EMPRESA[:2],
-        conceptos=[("Flete local", Decimal("4100"))]))
+        conceptos=partidas("Flete local", Decimal("4100"))))
     errores.append("CFDI 3.3")
     # 5. Sin timbre fiscal
     n += 1
     guarda(f"gasto_{n:03d}_SIN_TIMBRE.xml", xml_cfdi(
         uid="", fecha=datetime(2026, 11, 2, 9, 0), serie="A", folio=str(1000 + n), emisor=PROVEEDORES[6][:2],
-        receptor=EMPRESA[:2], conceptos=[("Refacciones", Decimal("2300"))], sin_timbre=True))
+        receptor=EMPRESA[:2], conceptos=partidas("Refacciones", Decimal("2300")), sin_timbre=True))
     errores.append("sin timbre")
     # 6. Factura en dólares (correcta) pagada en pesos
     n += 1
     usd = Decimal("850.00")
     guarda(f"gasto_{n:03d}_USD.xml", xml_cfdi(
         uid=str(uuidlib.UUID(int=random.getrandbits(128))).upper(), fecha=datetime(2026, 11, 10, 9, 0), serie="A",
-        folio=str(1000 + n), emisor=PROVEEDORES[2][:2], receptor=EMPRESA[:2], conceptos=[("Servicio en la nube", usd)],
+        folio=str(1000 + n), emisor=PROVEEDORES[2][:2], receptor=EMPRESA[:2], conceptos=partidas("Servicio en la nube", usd),
         moneda="USD", tipo_cambio="19.85"))
     movimientos.append((datetime(2026, 11, 12).date(), f"PAGO INTERNACIONAL {PROVEEDORES[2][1]}",
                         q((usd + q(usd * Decimal('0.16'))) * Decimal("19.85")), None, ""))
