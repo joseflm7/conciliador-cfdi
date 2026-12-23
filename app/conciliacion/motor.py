@@ -51,10 +51,13 @@ def _palabras_clave(nombre: str) -> set[str]:
 
 def inferir_rfc_empresa(facturas: list[Factura]) -> str:
     """El RFC que más se repite (como emisor o receptor) suele ser el de la empresa."""
+    genericos = {"XAXX010101000", "XEXX010101000", ""}
     c = Counter()
     for f in facturas:
-        c[f.emisor_rfc] += 1
-        c[f.receptor_rfc] += 1
+        # En empate gana el receptor: lo normal es subir las facturas que te llegaron
+        for rfc in (f.receptor_rfc, f.emisor_rfc):
+            if rfc not in genericos:
+                c[rfc] += 1
     return c.most_common(1)[0][0] if c else ""
 
 
