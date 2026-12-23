@@ -1,0 +1,14 @@
+# Configuración para publicar en Render (render.com) como "Blueprint"
+services:
+  - type: web
+    name: conciliador-cfdi
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/salud
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.1
+      - key: HORAS_RETENCION
+        value: "24"
