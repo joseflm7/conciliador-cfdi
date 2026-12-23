@@ -52,6 +52,28 @@ def _hijos(nodo, nombre):
     return [h for h in nodo if _local(h.tag) == nombre] if nodo is not None else []
 
 
+_OTROS_DOCUMENTOS = {
+    "Retenciones": "es una constancia de retenciones (CFDI de Retenciones), no una factura",
+    "Acuse": "es un acuse del SAT, no una factura",
+    "AcuseCancelacion": "es un acuse de cancelación, no una factura",
+    "Cancelacion": "es una solicitud de cancelación, no una factura",
+    "TimbreFiscalDigital": "solo trae el timbre fiscal, no la factura completa",
+}
+
+
+def _buscar_comprobante(raiz, archivo):
+    """Devuelve el nodo Comprobante aunque venga envuelto en otro XML."""
+    nombre = _local(raiz.tag)
+    if nombre == "Comprobante":
+        return raiz
+    for nodo in raiz.iter():
+        if _local(nodo.tag) == "Comprobante":
+            return nodo
+    if nombre in _OTROS_DOCUMENTOS:
+        raise ErrorLectura(f"{archivo}: {_OTROS_DOCUMENTOS[nombre]}")
+    raise ErrorLectura(f"{archivo}: no es un CFDI (el XML empieza con <{nombre}> en lugar de <Comprobante>)")
+
+
 def leer_xml(contenido: bytes, archivo: str = "") -> Factura:
     """Convierte el contenido de un XML de CFDI en un objeto Factura."""
     try:
@@ -59,8 +81,7 @@ def leer_xml(contenido: bytes, archivo: str = "") -> Factura:
     except etree.XMLSyntaxError as e:
         raise ErrorLectura(f"{archivo}: el XML está mal formado ({e.msg})") from e
 
-    if _local(raiz.tag) != "Comprobante":
-        raise ErrorLectura(f"{archivo}: no es un CFDI (no tiene el nodo Comprobante)")
+    raiz = _buscar_comprobante(raiz, archivo)
 
     a = raiz.attrib
     version = a.get("Version") or a.get("version", "")
