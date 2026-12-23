@@ -59,6 +59,7 @@
       <div>
         <h2>2. Resultados</h2>
         <p class="sub" id="sub-empresa"></p>
+        <p class="aviso" id="aviso-rfc" hidden></p>
       </div>
       <div class="acciones">
         <button class="btn" id="btn-copiar" type="button">Copiar enlace</button>
@@ -72,11 +73,13 @@
       <article class="tarjeta">
         <h3>Gastos y ventas por mes</h3>
         <div class="leyenda" id="leyenda-mes"></div>
+        <p class="vacio-graf" id="vacio-mes" hidden>No hay facturas de ingreso o egreso para graficar.</p>
         <div class="graf"><canvas id="g-mes" aria-label="Gráfica de gastos y ventas por mes" role="img"></canvas></div>
       </article>
       <article class="tarjeta">
         <h3>Principales proveedores</h3>
         <p class="sub">Total facturado a tu empresa</p>
+        <p class="vacio-graf" id="vacio-prov" hidden>Ninguna de estas facturas fue emitida a tu empresa, así que no hay proveedores que mostrar.</p>
         <div class="graf"><canvas id="g-prov" aria-label="Gráfica de gasto por proveedor" role="img"></canvas></div>
       </article>
     </div>

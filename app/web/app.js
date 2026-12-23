@@ -93,6 +93,11 @@ function muestra(r) {
   const s = r.resumen;
   const per = s.periodo ? ` · facturas del ${fecha(s.periodo.desde)} al ${fecha(s.periodo.hasta)}` : '';
   $('#sub-empresa').textContent = `${s.nombre_empresa || 'Empresa'} · RFC ${s.rfc_empresa}${per}`;
+  const aviso = $('#aviso-rfc');
+  aviso.hidden = !s.rfc_detectado;
+  if (s.rfc_detectado) {
+    aviso.textContent = `Tomamos ${s.rfc_empresa} como tu empresa porque es el RFC que más se repite. Si tu RFC es otro, escríbelo arriba y vuelve a analizar.`;
+  }
   kpis(s);
   dibujaGraficas(r);
   $('#c-hallazgos').textContent = r.hallazgos.length;
@@ -146,7 +151,10 @@ function dibujaGraficas(r) {
     callbacks: { label: c => ` ${c.dataset.label}: ${mxn.format(c.parsed.y ?? c.parsed.x)}` }
   };
   $('#leyenda-mes').innerHTML = `<span style="--c:${s1}">Gastos (facturas recibidas)</span><span style="--c:${s2}">Ventas (facturas emitidas)</span>`;
-  graficas.push(new Chart($('#g-mes'), {
+  const sinMes = r.por_mes.length === 0;
+  $('#vacio-mes').hidden = !sinMes;
+  $('#g-mes').parentElement.hidden = sinMes;
+  if (!sinMes) graficas.push(new Chart($('#g-mes'), {
     type: 'bar',
     data: {
       labels: r.por_mes.map(m => m.etiqueta),
@@ -165,7 +173,10 @@ function dibujaGraficas(r) {
     }
   }));
   const top = r.por_proveedor.slice(0, 7);
-  graficas.push(new Chart($('#g-prov'), {
+  const sinProv = top.length === 0;
+  $('#vacio-prov').hidden = !sinProv;
+  $('#g-prov').parentElement.hidden = sinProv;
+  if (!sinProv) graficas.push(new Chart($('#g-prov'), {
     type: 'bar',
     data: {
       labels: top.map(p => p.nombre.length > 28 ? p.nombre.slice(0, 27) + '…' : p.nombre),
