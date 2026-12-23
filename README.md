@@ -41,6 +41,7 @@ Hacerlo en Excel es lento y propenso a errores que después se convierten en pro
 - **Buscador que revisa todo el contenido** de cada factura: proveedor, RFC, folio, UUID, productos, claves del SAT y montos. Acepta varias palabras (por ejemplo, `diésel septiembre`) y no distingue acentos.
 - **Filtros** por recibidas o emitidas, categoría, rango de fechas y rango de montos, con el total de lo filtrado y descarga en CSV.
 - **Ficha de cada factura** con todos sus datos, conceptos, errores y su movimiento en el banco; se recorre con las flechas del teclado.
+- **Reporte de una o varias facturas**: desde la ficha, o marcando facturas en la tabla, se descarga un PDF listo para imprimir o enviar, un Excel solo con esas facturas o sus XML originales.
 - Cada análisis tiene su enlace para volver a abrirlo.
 
 ## Tecnologías
@@ -54,13 +55,13 @@ app/
 ├── cfdi/            lector.py (XML → objetos) · validador.py (reglas) · catalogos.py (catálogos del SAT)
 ├── banco/           lector.py (CSV/Excel de cualquier banco → movimientos)
 ├── conciliacion/    motor.py (emparejamiento facturas ↔ banco)
-├── reportes/        excel.py
+├── reportes/        excel.py (reporte con gráficas) · pdf.py (reporte por factura)
 ├── analisis.py      orquesta todo y arma el resultado
 ├── organizador.py   acomoda las facturas en carpetas (ZIP)
 ├── db.py            historial en SQLite (se borra a las 24 h)
 ├── main.py          API REST (FastAPI) · documentación en /docs
 └── web/             panel (HTML, CSS, JS)
-tests/               31 pruebas automatizadas (pytest)
+tests/               33 pruebas automatizadas (pytest)
 scripts/generar_ejemplo.py   genera facturas y estado de cuenta ficticios
 escritorio.py        versión de escritorio (abre el programa en tu navegador, sin internet)
 ```
@@ -76,6 +77,8 @@ escritorio.py        versión de escritorio (abre el programa en tu navegador, s
 | GET | `/api/analisis/{id}` | Consulta un análisis |
 | GET | `/api/analisis/{id}/excel` | Descarga el reporte |
 | GET | `/api/analisis/{id}/organizado?modo=mes_contraparte` | ZIP con las facturas ordenadas (`mes`, `contraparte`) |
+| GET | `/api/analisis/{id}/factura?archivo=…&formato=pdf` | Reporte de una factura (`pdf`, `excel` o `xml` original) |
+| POST | `/api/analisis/{id}/facturas` | Reporte de varias facturas: `{"archivos": [...], "formato": "pdf"}` |
 | DELETE | `/api/analisis/{id}` | Borra el análisis y sus archivos |
 | GET | `/api/ejemplo/descargar` | ZIP con los archivos de ejemplo |
 
