@@ -6,9 +6,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Número de versión (por ejemplo v1.2.0)"
+        description: "Número de versión (por ejemplo v1.3.0)"
         required: true
-        default: "v1.2.0"
+        default: "v1.3.0"
   push:
     tags: ["v*"]
 
@@ -34,7 +34,7 @@ jobs:
         run: >
           pyinstaller escritorio.py --onefile --console --noconfirm --name ConciliadorCFDI
           --add-data "app/web;app/web" --add-data "datos_ejemplo;datos_ejemplo"
-          --collect-submodules uvicorn --collect-submodules app
+          --collect-submodules uvicorn --collect-submodules app --collect-all reportlab
 
       - name: Probar que el ejecutable funciona
         shell: pwsh
@@ -53,6 +53,9 @@ jobs:
           Write-Host "Facturas analizadas: $($r.resumen.facturas) · conceptos: $($r.resumen.conceptos)"
           Invoke-WebRequest "http://127.0.0.1:8799/api/analisis/$($r.id)/organizado" -OutFile "$env:RUNNER_TEMP\ordenadas.zip"
           Invoke-WebRequest "http://127.0.0.1:8799/api/analisis/$($r.id)/excel" -OutFile "$env:RUNNER_TEMP\reporte.xlsx"
+          $archivo = [uri]::EscapeDataString($r.facturas[0].archivo)
+          Invoke-WebRequest "http://127.0.0.1:8799/api/analisis/$($r.id)/factura?archivo=$archivo&formato=pdf" -OutFile "$env:RUNNER_TEMP\factura.pdf"
+          if ((Get-Item "$env:RUNNER_TEMP\factura.pdf").Length -lt 1000) { throw "El reporte PDF salió vacío" }
           $cfg = Invoke-RestMethod http://127.0.0.1:8799/api/config
           Stop-Process -Id $p.Id -Force
           if ($r.resumen.facturas -lt 60) { throw "El análisis de ejemplo no salió completo" }
