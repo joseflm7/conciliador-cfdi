@@ -107,3 +107,9 @@ def test_lee_detalle_de_conceptos():
     assert diesel.clave_prod_serv == "15101505" and diesel.unidad == "Litro"
     assert diesel.iva > 0
     assert f.emisor_regimen == "601" and f.lugar_expedicion == "91700"
+
+
+def test_nombres_seguros_para_carpetas():
+    from app.organizador import limpio
+    assert limpio('ACME, S.A. de C.V.: "Norte"/Sur') == "ACME S A de C V Norte Sur"
+    assert limpio("") == "Sin nombre"

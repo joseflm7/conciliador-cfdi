@@ -62,3 +62,45 @@ def test_excel_incluye_conceptos_y_categorias():
     wb = load_workbook(io.BytesIO(cliente.get(f"/api/analisis/{r['id']}/excel").content))
     assert {"Conceptos", "Por categoría"} <= set(wb.sheetnames)
     assert wb["Conceptos"].max_row == r["resumen"]["conceptos"] + 1
+
+
+def test_descarga_facturas_ordenadas_con_pdf():
+    import pathlib
+    import zipfile
+    from app.cfdi.lector import leer_xml
+    xmls = sorted(pathlib.Path("datos_ejemplo/facturas").glob("gasto_00*.xml"))[:4]
+    uuid = leer_xml(xmls[1].read_bytes(), xmls[1].name).uuid
+    archivos = [("facturas", (p.name, p.read_bytes(), "text/xml")) for p in xmls]
+    archivos += [("facturas", (xmls[0].stem + ".pdf", b"%PDF-1.4", "application/pdf")),
+                 ("facturas", (f"Factura {uuid}.pdf", b"%PDF-1.4", "application/pdf")),
+                 ("facturas", ("otro.pdf", b"%PDF-1.4", "application/pdf"))]
+    r = cliente.post("/api/analizar", files=archivos, data={"rfc_empresa": "EDG190215AB1"}).json()
+    assert r["resumen"]["pdfs"] == {"total": 3, "emparejados": 2, "sin_xml": 1}
+    z = zipfile.ZipFile(BytesIO(cliente.get(f"/api/analisis/{r['id']}/organizado").content))
+    nombres = z.namelist()
+    assert "indice.csv" in nombres and "_Revisar/PDF sin XML/otro.pdf" in nombres
+    xml_ordenados = [n for n in nombres if n.startswith("Recibidas (gastos)/2026/07 Julio/") and n.endswith(".xml")]
+    assert len(xml_ordenados) == 4
+    assert sum(n.endswith(".pdf") and n.startswith("Recibidas") for n in nombres) == 2
+    assert cliente.get(f"/api/analisis/{r['id']}/organizado?modo=otro").status_code == 422
+
+
+def test_duplicada_va_a_revisar_y_la_original_a_su_carpeta():
+    import zipfile
+    r = cliente.post("/api/ejemplo").json()
+    nombres = zipfile.ZipFile(BytesIO(cliente.get(f"/api/analisis/{r['id']}/organizado?modo=mes").content)).namelist()
+    a1004 = [n for n in nombres if "A-1004" in n]
+    assert any(n.startswith("_Revisar/Duplicadas/") for n in a1004)
+    assert any(n.startswith("Recibidas (gastos)/2026/07 Julio/") for n in a1004)
+
+
+def test_borrar_analisis():
+    r = cliente.post("/api/ejemplo").json()
+    assert cliente.delete(f"/api/analisis/{r['id']}").status_code == 200
+    assert cliente.get(f"/api/analisis/{r['id']}").status_code == 404
+    assert cliente.get(f"/api/analisis/{r['id']}/organizado").status_code == 404
+
+
+def test_recientes_solo_en_escritorio():
+    assert cliente.get("/api/recientes").status_code == 404
+    assert cliente.get("/api/config").json()["modo"] == "publico"
