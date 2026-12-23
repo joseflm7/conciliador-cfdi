@@ -6,7 +6,15 @@
   <cfdi:Emisor Rfc="EDG190215AB1" Nombre="EMPRESA DEMO DEL GOLFO" RegimenFiscal="601"/>
   <cfdi:Receptor Rfc="RFD170909DD4" Nombre="RESTAURANTES FICTICIOS DEMO" UsoCFDI="G03" DomicilioFiscalReceptor="91700" RegimenFiscalReceptor="601"/>
   <cfdi:Conceptos>
-    <cfdi:Concepto ClaveProdServ="01010101" Cantidad="1" ClaveUnidad="E48" Descripcion="Suministro de insumos" ValorUnitario="77136.90" Importe="77136.90" ObjetoImp="02"/>
+    <cfdi:Concepto ClaveProdServ="50201706" Cantidad="119.7" ClaveUnidad="KGM" Unidad="Kilogramo" Descripcion="Café de grano tostado" ValorUnitario="289.988388" Importe="34711.61" ObjetoImp="02">
+      <cfdi:Impuestos><cfdi:Traslados><cfdi:Traslado Base="34711.61" Impuesto="002" TipoFactor="Tasa" TasaOCuota="0.160000" Importe="5553.86"/></cfdi:Traslados></cfdi:Impuestos>
+    </cfdi:Concepto>
+    <cfdi:Concepto ClaveProdServ="14111704" Cantidad="47" ClaveUnidad="XBX" Unidad="Caja" Descripcion="Servilletas y papel higiénico, caja" ValorUnitario="410.302766" Importe="19284.23" ObjetoImp="02">
+      <cfdi:Impuestos><cfdi:Traslados><cfdi:Traslado Base="19284.23" Impuesto="002" TipoFactor="Tasa" TasaOCuota="0.160000" Importe="3085.48"/></cfdi:Traslados></cfdi:Impuestos>
+    </cfdi:Concepto>
+    <cfdi:Concepto ClaveProdServ="47131811" Cantidad="45" ClaveUnidad="XBX" Unidad="Caja" Descripcion="Artículos de limpieza, caja" ValorUnitario="514.245778" Importe="23141.06" ObjetoImp="02">
+      <cfdi:Impuestos><cfdi:Traslados><cfdi:Traslado Base="23141.06" Impuesto="002" TipoFactor="Tasa" TasaOCuota="0.160000" Importe="3702.57"/></cfdi:Traslados></cfdi:Impuestos>
+    </cfdi:Concepto>
   </cfdi:Conceptos>
   <cfdi:Impuestos TotalImpuestosTrasladados="12341.90">
     <cfdi:Traslados><cfdi:Traslado Base="77136.90" Impuesto="002" TipoFactor="Tasa" TasaOCuota="0.160000" Importe="12341.90"/></cfdi:Traslados>

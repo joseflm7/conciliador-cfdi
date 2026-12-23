@@ -6,7 +6,12 @@
   <cfdi:Emisor Rfc="SID170822ZX4" Nombre="SOLUCIONES INFORMATICAS DEMO" RegimenFiscal="601"/>
   <cfdi:Receptor Rfc="EDG190215AB1" Nombre="EMPRESA DEMO DEL GOLFO" UsoCFDI="G03" DomicilioFiscalReceptor="91700" RegimenFiscalReceptor="601"/>
   <cfdi:Conceptos>
-    <cfdi:Concepto ClaveProdServ="01010101" Cantidad="1" ClaveUnidad="E48" Descripcion="Licencias y soporte de software" ValorUnitario="7053.75" Importe="7053.75" ObjetoImp="02"/>
+    <cfdi:Concepto ClaveProdServ="43231513" Cantidad="1" ClaveUnidad="E48" Unidad="Servicio" Descripcion="Licencias de software de gestión (mensual)" ValorUnitario="4232.250000" Importe="4232.25" ObjetoImp="02">
+      <cfdi:Impuestos><cfdi:Traslados><cfdi:Traslado Base="4232.25" Impuesto="002" TipoFactor="Tasa" TasaOCuota="0.160000" Importe="677.16"/></cfdi:Traslados></cfdi:Impuestos>
+    </cfdi:Concepto>
+    <cfdi:Concepto ClaveProdServ="81111811" Cantidad="1" ClaveUnidad="E48" Unidad="Servicio" Descripcion="Soporte técnico y mantenimiento de equipos" ValorUnitario="2821.500000" Importe="2821.50" ObjetoImp="02">
+      <cfdi:Impuestos><cfdi:Traslados><cfdi:Traslado Base="2821.50" Impuesto="002" TipoFactor="Tasa" TasaOCuota="0.160000" Importe="451.44"/></cfdi:Traslados></cfdi:Impuestos>
+    </cfdi:Concepto>
   </cfdi:Conceptos>
   <cfdi:Impuestos TotalImpuestosTrasladados="1128.60">
     <cfdi:Traslados><cfdi:Traslado Base="7053.75" Impuesto="002" TipoFactor="Tasa" TasaOCuota="0.160000" Importe="1128.60"/></cfdi:Traslados>

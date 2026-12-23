@@ -6,7 +6,15 @@
   <cfdi:Emisor Rfc="EDG190215AB1" Nombre="EMPRESA DEMO DEL GOLFO" RegimenFiscal="601"/>
   <cfdi:Receptor Rfc="CMD180101AA1" Nombre="COMERCIAL MAYORISTA DEMO" UsoCFDI="G03" DomicilioFiscalReceptor="91700" RegimenFiscalReceptor="601"/>
   <cfdi:Conceptos>
-    <cfdi:Concepto ClaveProdServ="01010101" Cantidad="1" ClaveUnidad="E48" Descripcion="Venta de mercancía" ValorUnitario="49763.34" Importe="49763.34" ObjetoImp="02"/>
+    <cfdi:Concepto ClaveProdServ="50161813" Cantidad="39" ClaveUnidad="XBX" Unidad="Caja" Descripcion="Abarrotes surtidos, caja" ValorUnitario="637.991538" Importe="24881.67" ObjetoImp="02">
+      <cfdi:Impuestos><cfdi:Traslados><cfdi:Traslado Base="24881.67" Impuesto="002" TipoFactor="Tasa" TasaOCuota="0.160000" Importe="3981.07"/></cfdi:Traslados></cfdi:Impuestos>
+    </cfdi:Concepto>
+    <cfdi:Concepto ClaveProdServ="50202306" Cantidad="48" ClaveUnidad="XBX" Unidad="Caja" Descripcion="Bebidas embotelladas, caja con 24" ValorUnitario="311.020833" Importe="14929.00" ObjetoImp="02">
+      <cfdi:Impuestos><cfdi:Traslados><cfdi:Traslado Base="14929.00" Impuesto="002" TipoFactor="Tasa" TasaOCuota="0.160000" Importe="2388.64"/></cfdi:Traslados></cfdi:Impuestos>
+    </cfdi:Concepto>
+    <cfdi:Concepto ClaveProdServ="47131811" Cantidad="19" ClaveUnidad="XBX" Unidad="Caja" Descripcion="Detergente y artículos de limpieza, caja" ValorUnitario="523.824737" Importe="9952.67" ObjetoImp="02">
+      <cfdi:Impuestos><cfdi:Traslados><cfdi:Traslado Base="9952.67" Impuesto="002" TipoFactor="Tasa" TasaOCuota="0.160000" Importe="1592.43"/></cfdi:Traslados></cfdi:Impuestos>
+    </cfdi:Concepto>
   </cfdi:Conceptos>
   <cfdi:Impuestos TotalImpuestosTrasladados="7962.13">
     <cfdi:Traslados><cfdi:Traslado Base="49763.34" Impuesto="002" TipoFactor="Tasa" TasaOCuota="0.160000" Importe="7962.13"/></cfdi:Traslados>

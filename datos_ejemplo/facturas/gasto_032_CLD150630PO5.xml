@@ -6,7 +6,12 @@
   <cfdi:Emisor Rfc="CLD150630PO5" Nombre="COMBUSTIBLES Y LUBRICANTES DEMO" RegimenFiscal="601"/>
   <cfdi:Receptor Rfc="EDG190215AB1" Nombre="EMPRESA DEMO DEL GOLFO" UsoCFDI="G03" DomicilioFiscalReceptor="91700" RegimenFiscalReceptor="601"/>
   <cfdi:Conceptos>
-    <cfdi:Concepto ClaveProdServ="01010101" Cantidad="1" ClaveUnidad="E48" Descripcion="Diésel para unidades" ValorUnitario="10144.17" Importe="10144.17" ObjetoImp="02"/>
+    <cfdi:Concepto ClaveProdServ="15101505" Cantidad="380.92" ClaveUnidad="LTR" Unidad="Litro" Descripcion="Diésel para unidades de reparto" ValorUnitario="24.500263" Importe="9332.64" ObjetoImp="02">
+      <cfdi:Impuestos><cfdi:Traslados><cfdi:Traslado Base="9332.64" Impuesto="002" TipoFactor="Tasa" TasaOCuota="0.160000" Importe="1493.22"/></cfdi:Traslados></cfdi:Impuestos>
+    </cfdi:Concepto>
+    <cfdi:Concepto ClaveProdServ="15121501" Cantidad="4.51" ClaveUnidad="LTR" Unidad="Litro" Descripcion="Aceite lubricante para motor" ValorUnitario="179.940133" Importe="811.53" ObjetoImp="02">
+      <cfdi:Impuestos><cfdi:Traslados><cfdi:Traslado Base="811.53" Impuesto="002" TipoFactor="Tasa" TasaOCuota="0.160000" Importe="129.84"/></cfdi:Traslados></cfdi:Impuestos>
+    </cfdi:Concepto>
   </cfdi:Conceptos>
   <cfdi:Impuestos TotalImpuestosTrasladados="1623.07">
     <cfdi:Traslados><cfdi:Traslado Base="10144.17" Impuesto="002" TipoFactor="Tasa" TasaOCuota="0.160000" Importe="1623.07"/></cfdi:Traslados>

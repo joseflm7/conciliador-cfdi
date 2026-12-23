@@ -6,7 +6,12 @@
   <cfdi:Emisor Rfc="TEL160314BV7" Nombre="TELECOMUNICACIONES DEMO" RegimenFiscal="601"/>
   <cfdi:Receptor Rfc="EDG190215AB1" Nombre="EMPRESA DEMO DEL GOLFO" UsoCFDI="G03" DomicilioFiscalReceptor="91700" RegimenFiscalReceptor="601"/>
   <cfdi:Conceptos>
-    <cfdi:Concepto ClaveProdServ="01010101" Cantidad="1" ClaveUnidad="E48" Descripcion="Internet y telefonía" ValorUnitario="1899.97" Importe="1899.97" ObjetoImp="02"/>
+    <cfdi:Concepto ClaveProdServ="83121703" Cantidad="1" ClaveUnidad="E48" Unidad="Servicio" Descripcion="Internet de fibra óptica 500 Mbps" ValorUnitario="1291.980000" Importe="1291.98" ObjetoImp="02">
+      <cfdi:Impuestos><cfdi:Traslados><cfdi:Traslado Base="1291.98" Impuesto="002" TipoFactor="Tasa" TasaOCuota="0.160000" Importe="206.72"/></cfdi:Traslados></cfdi:Impuestos>
+    </cfdi:Concepto>
+    <cfdi:Concepto ClaveProdServ="83111603" Cantidad="1" ClaveUnidad="E48" Unidad="Servicio" Descripcion="Telefonía fija empresarial" ValorUnitario="607.990000" Importe="607.99" ObjetoImp="02">
+      <cfdi:Impuestos><cfdi:Traslados><cfdi:Traslado Base="607.99" Impuesto="002" TipoFactor="Tasa" TasaOCuota="0.160000" Importe="97.28"/></cfdi:Traslados></cfdi:Impuestos>
+    </cfdi:Concepto>
   </cfdi:Conceptos>
   <cfdi:Impuestos TotalImpuestosTrasladados="304.00">
     <cfdi:Traslados><cfdi:Traslado Base="1899.97" Impuesto="002" TipoFactor="Tasa" TasaOCuota="0.160000" Importe="304.00"/></cfdi:Traslados>

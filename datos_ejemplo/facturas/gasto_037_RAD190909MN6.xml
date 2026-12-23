@@ -6,7 +6,9 @@
   <cfdi:Emisor Rfc="RAD190909MN6" Nombre="RENTAS Y ARRENDAMIENTOS DEMO" RegimenFiscal="601"/>
   <cfdi:Receptor Rfc="EDG190215AB1" Nombre="EMPRESA DEMO DEL GOLFO" UsoCFDI="G03" DomicilioFiscalReceptor="91700" RegimenFiscalReceptor="601"/>
   <cfdi:Conceptos>
-    <cfdi:Concepto ClaveProdServ="01010101" Cantidad="1" ClaveUnidad="E48" Descripcion="Renta de bodega" ValorUnitario="22000.29" Importe="22000.29" ObjetoImp="02"/>
+    <cfdi:Concepto ClaveProdServ="80131502" Cantidad="1" ClaveUnidad="E48" Unidad="Servicio" Descripcion="Renta mensual de bodega" ValorUnitario="22000.290000" Importe="22000.29" ObjetoImp="02">
+      <cfdi:Impuestos><cfdi:Traslados><cfdi:Traslado Base="22000.29" Impuesto="002" TipoFactor="Tasa" TasaOCuota="0.160000" Importe="3520.05"/></cfdi:Traslados></cfdi:Impuestos>
+    </cfdi:Concepto>
   </cfdi:Conceptos>
   <cfdi:Impuestos TotalImpuestosTrasladados="3520.05" TotalImpuestosRetenidos="2346.70">
     <cfdi:Retenciones><cfdi:Retencion Impuesto="002" Importe="2346.70"/></cfdi:Retenciones>

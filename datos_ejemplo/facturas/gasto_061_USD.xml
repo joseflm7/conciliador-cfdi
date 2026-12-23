@@ -6,7 +6,9 @@
   <cfdi:Emisor Rfc="SID170822ZX4" Nombre="SOLUCIONES INFORMATICAS DEMO" RegimenFiscal="601"/>
   <cfdi:Receptor Rfc="EDG190215AB1" Nombre="EMPRESA DEMO DEL GOLFO" UsoCFDI="G03" DomicilioFiscalReceptor="91700" RegimenFiscalReceptor="601"/>
   <cfdi:Conceptos>
-    <cfdi:Concepto ClaveProdServ="01010101" Cantidad="1" ClaveUnidad="E48" Descripcion="Servicio en la nube" ValorUnitario="850.00" Importe="850.00" ObjetoImp="02"/>
+    <cfdi:Concepto ClaveProdServ="81112003" Cantidad="1" ClaveUnidad="E48" Unidad="Servicio" Descripcion="Servicio en la nube" ValorUnitario="850.000000" Importe="850.00" ObjetoImp="02">
+      <cfdi:Impuestos><cfdi:Traslados><cfdi:Traslado Base="850.00" Impuesto="002" TipoFactor="Tasa" TasaOCuota="0.160000" Importe="136.00"/></cfdi:Traslados></cfdi:Impuestos>
+    </cfdi:Concepto>
   </cfdi:Conceptos>
   <cfdi:Impuestos TotalImpuestosTrasladados="136.00">
     <cfdi:Traslados><cfdi:Traslado Base="850.00" Impuesto="002" TipoFactor="Tasa" TasaOCuota="0.160000" Importe="136.00"/></cfdi:Traslados>
