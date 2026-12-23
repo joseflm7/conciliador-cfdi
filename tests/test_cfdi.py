@@ -75,3 +75,15 @@ def test_lee_zip_con_varias_facturas():
     facturas, errores = leer_archivos([("facturas.zip", buf.getvalue())])
     assert len(facturas) == 2
     assert errores == []
+
+
+def test_comprobante_envuelto_y_retenciones():
+    from app.cfdi.lector import leer_xml, ErrorLectura
+    import pathlib, pytest
+    original = next(pathlib.Path("datos_ejemplo/facturas").glob("*.xml")).read_bytes()
+    cuerpo = original.split(b"?>", 1)[1] if original.startswith(b"<?xml") else original
+    envuelto = b"<Documento><Datos/>" + cuerpo + b"</Documento>"
+    assert leer_xml(envuelto, "envuelto.xml").uuid
+    ret = b'<retenciones:Retenciones xmlns:retenciones="http://www.sat.gob.mx/esquemas/retencionpago/2"/>'
+    with pytest.raises(ErrorLectura, match="retenciones"):
+        leer_xml(ret, "r.xml")
