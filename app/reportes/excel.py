@@ -46,6 +46,114 @@ def _hoja_tabla(wb, titulo, columnas, filas, nombre_tabla, monedas=(), anchos=No
     return ws
 
 
+def _hoja_facturas(wb, facturas):
+    _hoja_tabla(wb, "Facturas", [
+        ("Archivo", "archivo"), ("Fecha", "fecha"), ("Folio", "folio"), ("Tipo", "tipo"), ("Recibida/Emitida", "direccion"),
+        ("RFC emisor", "emisor_rfc"), ("Emisor", "emisor"), ("RFC receptor", "receptor_rfc"), ("Receptor", "receptor"),
+        ("Subtotal", "subtotal"), ("IVA", "iva"), ("Retenciones", "retenciones"), ("Total", "total"), ("Moneda", "moneda"),
+        ("Total MXN", "total_mxn"), ("Método de pago", "metodo_pago_nombre"), ("Forma de pago", "forma_pago_nombre"),
+        ("Uso del CFDI", "uso_cfdi"), ("Partidas", "num_conceptos"), ("Categorías", "categorias_texto"), ("Versión", "version"),
+        ("Validación", "validacion"), ("Conciliación", "conciliacion"), ("UUID", "uuid"),
+    ], facturas, "Facturas", monedas={"subtotal", "iva", "retenciones", "total", "total_mxn"},
+        anchos={"archivo": 30, "emisor": 34, "receptor": 34, "uuid": 38, "metodo_pago_nombre": 30,
+                "forma_pago_nombre": 30, "uso_cfdi": 30, "categorias_texto": 44}, color_col="validacion")
+
+
+def _hoja_conceptos(wb, facturas):
+    """Una fila por cada partida (concepto) de cada factura."""
+    filas_conc = []
+    for f in facturas:
+        for c in f.get("conceptos", []):
+            filas_conc.append({
+                "fecha": f["fecha"], "folio": f["folio"], "direccion": f["direccion"],
+                "contraparte": f["emisor"] if f["direccion"] == "Recibida" else f["receptor"],
+                "categoria": c["categoria"], "clave": c["clave"], "descripcion": c["descripcion"],
+                "cantidad": c["cantidad"], "unidad": c["unidad"] or c["clave_unidad"],
+                "valor_unitario": c["valor_unitario"], "importe": c["importe"], "descuento": c["descuento"],
+                "iva": c["iva"], "moneda": f["moneda"], "neto_mxn": c["neto_mxn"], "uuid": f["uuid"],
+            })
+    if filas_conc:
+        ws_c = _hoja_tabla(wb, "Conceptos", [
+            ("Fecha", "fecha"), ("Folio", "folio"), ("Recibida/Emitida", "direccion"), ("Proveedor / cliente", "contraparte"),
+            ("Categoría", "categoria"), ("Clave SAT", "clave"), ("Descripción", "descripcion"), ("Cantidad", "cantidad"),
+            ("Unidad", "unidad"), ("Valor unitario", "valor_unitario"), ("Importe", "importe"), ("Descuento", "descuento"),
+            ("IVA", "iva"), ("Moneda", "moneda"), ("Importe neto MXN", "neto_mxn"), ("UUID", "uuid"),
+        ], filas_conc, "Conceptos", monedas={"valor_unitario", "importe", "descuento", "iva", "neto_mxn"},
+            anchos={"contraparte": 34, "categoria": 30, "descripcion": 48, "uuid": 38, "clave": 12})
+        for celda in ws_c["H"][1:]:
+            celda.number_format = "#,##0.##"
+
+
+def _hoja_hallazgos(wb, hallazgos):
+    _hoja_tabla(wb, "Errores y advertencias", [
+        ("Nivel", "nivel"), ("Archivo", "archivo"), ("Código", "codigo"), ("Qué pasa", "mensaje"), ("UUID", "uuid"),
+    ], hallazgos, "Hallazgos", anchos={"archivo": 30, "mensaje": 90, "uuid": 38, "codigo": 20}, color_col="nivel")
+
+
+def _hoja_conciliacion(wb, filas):
+    if filas:
+        _hoja_tabla(wb, "Conciliación", [
+            ("Estado", "estado"), ("Confianza %", "confianza"), ("Folio", "folio"), ("Proveedor / cliente", "contraparte"),
+            ("Fecha factura", "fecha_factura"), ("Total factura", "total_factura"), ("Fecha banco", "fecha_banco"),
+            ("Descripción en el banco", "descripcion_banco"), ("Monto banco", "monto_banco"), ("Diferencia", "diferencia"),
+            ("Detalle", "motivo"), ("Archivo", "factura"),
+        ], filas, "Conciliacion", monedas={"total_factura", "monto_banco", "diferencia"},
+            anchos={"contraparte": 34, "descripcion_banco": 48, "motivo": 70, "factura": 30}, color_col="estado")
+
+
+def generar_excel_facturas(resultado: dict, archivos: list[str]) -> bytes:
+    """Excel solo con las facturas pedidas: ficha (si es una), facturas, conceptos, errores y conciliación."""
+    pedidas = set(archivos)
+    facturas = sorted((f for f in resultado["facturas"] if f["archivo"] in pedidas), key=lambda f: (f.get("fecha") or "", f["archivo"]))
+    if not facturas:
+        raise ValueError("Ninguna de las facturas pedidas está en este análisis.")
+    wb = Workbook()
+    ws = wb.active
+    if len(facturas) == 1:
+        f = facturas[0]
+        ws.title = "Ficha"
+        ws.sheet_view.showGridLines = False
+        ws.column_dimensions["A"].width = 26
+        ws.column_dimensions["B"].width = 60
+        contraparte = f["receptor"] if f["direccion"] == "Emitida" else f["emisor"]
+        ws["A1"] = contraparte
+        ws["A1"].font = Font(size=15, bold=True, color=AZUL)
+        ws["A2"] = f"Factura {f['direccion'].lower()} · folio {f['folio'] or '—'} · {f['fecha']}"
+        ws["A2"].font = Font(color="666666")
+        datos = [
+            ("Total", f["total"], MONEDA), ("Moneda", f["moneda"], None), ("Total MXN", f["total_mxn"], MONEDA),
+            ("Subtotal", f["subtotal"], MONEDA), ("Descuento", f["descuento"], MONEDA), ("IVA trasladado", f["iva"], MONEDA),
+            ("Retenciones", f["retenciones"], MONEDA), ("Validación", f["validacion"], f["validacion"]),
+            ("Conciliación", f["conciliacion"], f["conciliacion"]), ("Emisor", f["emisor"], None), ("RFC emisor", f["emisor_rfc"], None),
+            ("Régimen emisor", f["emisor_regimen"], None), ("Receptor", f["receptor"], None), ("RFC receptor", f["receptor_rfc"], None),
+            ("Régimen receptor", f["receptor_regimen"], None), ("Uso del CFDI", f["uso_cfdi"], None),
+            ("Método de pago", f["metodo_pago_nombre"], None), ("Forma de pago", f["forma_pago_nombre"], None),
+            ("UUID", f["uuid"], None), ("Emitida", f["fecha_hora"].replace("T", " "), None),
+            ("Timbrada", f["fecha_timbrado"].replace("T", " "), None), ("Lugar de expedición", f["lugar_expedicion"], None),
+            ("Versión", f["version"], None), ("Archivo", f["archivo"], None),
+        ]
+        borde = Border(bottom=Side(style="thin", color="DDDDDD"))
+        for i, (et, val, fmt) in enumerate(datos, start=4):
+            a, b = ws.cell(i, 1, et), ws.cell(i, 2, val)
+            a.font = Font(color="555555")
+            a.border = b.border = borde
+            b.alignment = Alignment(horizontal="left")
+            if fmt == MONEDA:
+                b.number_format = MONEDA
+            elif fmt in COLORES_ESTADO:
+                b.fill = PatternFill("solid", fgColor=COLORES_ESTADO[fmt])
+    else:
+        wb.remove(ws)
+        _hoja_facturas(wb, facturas)
+    _hoja_conceptos(wb, facturas)
+    _hoja_hallazgos(wb, [h for h in resultado["hallazgos"] if h["archivo"] in pedidas])
+    _hoja_conciliacion(wb, [c for c in resultado["conciliacion"] if c.get("factura") in pedidas])
+    salida = io.BytesIO()
+    wb.save(salida)
+    return salida.getvalue()
+
+
+
 def generar_excel(resultado: dict) -> bytes:
     r = resultado["resumen"]
     wb = Workbook()
@@ -110,52 +218,10 @@ def generar_excel(resultado: dict) -> bytes:
         fila += 1
     ws.cell(fila, 1, "Generado con Conciliador CFDI · github.com/joseflm7/conciliador-cfdi").font = Font(italic=True, color="999999", size=9)
 
-    _hoja_tabla(wb, "Facturas", [
-        ("Archivo", "archivo"), ("Fecha", "fecha"), ("Folio", "folio"), ("Tipo", "tipo"), ("Recibida/Emitida", "direccion"),
-        ("RFC emisor", "emisor_rfc"), ("Emisor", "emisor"), ("RFC receptor", "receptor_rfc"), ("Receptor", "receptor"),
-        ("Subtotal", "subtotal"), ("IVA", "iva"), ("Retenciones", "retenciones"), ("Total", "total"), ("Moneda", "moneda"),
-        ("Total MXN", "total_mxn"), ("Método de pago", "metodo_pago_nombre"), ("Forma de pago", "forma_pago_nombre"),
-        ("Uso del CFDI", "uso_cfdi"), ("Partidas", "num_conceptos"), ("Categorías", "categorias_texto"), ("Versión", "version"),
-        ("Validación", "validacion"), ("Conciliación", "conciliacion"), ("UUID", "uuid"),
-    ], resultado["facturas"], "Facturas", monedas={"subtotal", "iva", "retenciones", "total", "total_mxn"},
-        anchos={"archivo": 30, "emisor": 34, "receptor": 34, "uuid": 38, "metodo_pago_nombre": 30,
-                "forma_pago_nombre": 30, "uso_cfdi": 30, "categorias_texto": 44}, color_col="validacion")
-
-    # Una fila por cada partida (concepto) de cada factura
-    filas_conc = []
-    for f in resultado["facturas"]:
-        for c in f.get("conceptos", []):
-            filas_conc.append({
-                "fecha": f["fecha"], "folio": f["folio"], "direccion": f["direccion"],
-                "contraparte": f["emisor"] if f["direccion"] == "Recibida" else f["receptor"],
-                "categoria": c["categoria"], "clave": c["clave"], "descripcion": c["descripcion"],
-                "cantidad": c["cantidad"], "unidad": c["unidad"] or c["clave_unidad"],
-                "valor_unitario": c["valor_unitario"], "importe": c["importe"], "descuento": c["descuento"],
-                "iva": c["iva"], "moneda": f["moneda"], "neto_mxn": c["neto_mxn"], "uuid": f["uuid"],
-            })
-    if filas_conc:
-        ws_c = _hoja_tabla(wb, "Conceptos", [
-            ("Fecha", "fecha"), ("Folio", "folio"), ("Recibida/Emitida", "direccion"), ("Proveedor / cliente", "contraparte"),
-            ("Categoría", "categoria"), ("Clave SAT", "clave"), ("Descripción", "descripcion"), ("Cantidad", "cantidad"),
-            ("Unidad", "unidad"), ("Valor unitario", "valor_unitario"), ("Importe", "importe"), ("Descuento", "descuento"),
-            ("IVA", "iva"), ("Moneda", "moneda"), ("Importe neto MXN", "neto_mxn"), ("UUID", "uuid"),
-        ], filas_conc, "Conceptos", monedas={"valor_unitario", "importe", "descuento", "iva", "neto_mxn"},
-            anchos={"contraparte": 34, "categoria": 30, "descripcion": 48, "uuid": 38, "clave": 12})
-        for celda in ws_c["H"][1:]:
-            celda.number_format = "#,##0.##"
-
-    _hoja_tabla(wb, "Errores y advertencias", [
-        ("Nivel", "nivel"), ("Archivo", "archivo"), ("Código", "codigo"), ("Qué pasa", "mensaje"), ("UUID", "uuid"),
-    ], resultado["hallazgos"], "Hallazgos", anchos={"archivo": 30, "mensaje": 90, "uuid": 38, "codigo": 20}, color_col="nivel")
-
-    if resultado["conciliacion"]:
-        _hoja_tabla(wb, "Conciliación", [
-            ("Estado", "estado"), ("Confianza %", "confianza"), ("Folio", "folio"), ("Proveedor / cliente", "contraparte"),
-            ("Fecha factura", "fecha_factura"), ("Total factura", "total_factura"), ("Fecha banco", "fecha_banco"),
-            ("Descripción en el banco", "descripcion_banco"), ("Monto banco", "monto_banco"), ("Diferencia", "diferencia"),
-            ("Detalle", "motivo"), ("Archivo", "factura"),
-        ], resultado["conciliacion"], "Conciliacion", monedas={"total_factura", "monto_banco", "diferencia"},
-            anchos={"contraparte": 34, "descripcion_banco": 48, "motivo": 70, "factura": 30}, color_col="estado")
+    _hoja_facturas(wb, resultado["facturas"])
+    _hoja_conceptos(wb, resultado["facturas"])
+    _hoja_hallazgos(wb, resultado["hallazgos"])
+    _hoja_conciliacion(wb, resultado["conciliacion"])
 
     ws_m = _hoja_tabla(wb, "Por mes", [
         ("Mes", "etiqueta"), ("Gastos", "gastos"), ("Ventas", "ventas"),
