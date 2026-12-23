@@ -104,3 +104,35 @@ def test_borrar_analisis():
 def test_recientes_solo_en_escritorio():
     assert cliente.get("/api/recientes").status_code == 404
     assert cliente.get("/api/config").json()["modo"] == "publico"
+
+
+def test_reporte_de_una_factura_en_pdf_excel_y_xml():
+    from openpyxl import load_workbook
+    r = cliente.post("/api/ejemplo").json()
+    f = next(x for x in r["facturas"] if x["folio"] == "A-1004")
+    base = f"/api/analisis/{r['id']}/factura?archivo={f['archivo']}"
+    pdf = cliente.get(base + "&formato=pdf")
+    assert pdf.status_code == 200 and pdf.content.startswith(b"%PDF")
+    assert "A-1004" in pdf.headers["content-disposition"]
+    wb = load_workbook(BytesIO(cliente.get(base + "&formato=excel").content))
+    assert wb.sheetnames[:2] == ["Ficha", "Conceptos"]
+    assert wb["Conceptos"].max_row == len(f["conceptos"]) + 1
+    xml = cliente.get(base + "&formato=xml")
+    assert xml.status_code == 200 and f["uuid"].encode() in xml.content
+    assert cliente.get(f"/api/analisis/{r['id']}/factura?archivo=no-existe.xml").status_code == 404
+    assert cliente.get(base + "&formato=word").status_code == 422
+
+
+def test_reporte_de_facturas_seleccionadas():
+    import zipfile
+    from openpyxl import load_workbook
+    r = cliente.post("/api/ejemplo").json()
+    archivos = [f["archivo"] for f in r["facturas"][:3]]
+    url = f"/api/analisis/{r['id']}/facturas"
+    pdf = cliente.post(url, json={"archivos": archivos, "formato": "pdf"})
+    assert pdf.status_code == 200 and pdf.content.startswith(b"%PDF")
+    wb = load_workbook(BytesIO(cliente.post(url, json={"archivos": archivos, "formato": "excel"}).content))
+    assert wb["Facturas"].max_row == 4
+    z = zipfile.ZipFile(BytesIO(cliente.post(url, json={"archivos": archivos, "formato": "xml"}).content))
+    assert sorted(z.namelist()) == sorted(archivos)
+    assert cliente.post(url, json={"archivos": [], "formato": "pdf"}).status_code == 422
