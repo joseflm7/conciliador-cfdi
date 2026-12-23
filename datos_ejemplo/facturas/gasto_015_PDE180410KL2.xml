@@ -6,7 +6,15 @@
   <cfdi:Emisor Rfc="PDE180410KL2" Nombre="PAPELERIA DEMO ESTRELLA" RegimenFiscal="601"/>
   <cfdi:Receptor Rfc="EDG190215AB1" Nombre="EMPRESA DEMO DEL GOLFO" UsoCFDI="G03" DomicilioFiscalReceptor="91700" RegimenFiscalReceptor="601"/>
   <cfdi:Conceptos>
-    <cfdi:Concepto ClaveProdServ="01010101" Cantidad="1" ClaveUnidad="E48" Descripcion="Papelería y artículos de oficina" ValorUnitario="3623.72" Importe="3623.72" ObjetoImp="02"/>
+    <cfdi:Concepto ClaveProdServ="14111507" Cantidad="2" ClaveUnidad="H87" Unidad="Caja" Descripcion="Papel bond tamaño carta, caja con 10 paquetes" ValorUnitario="815.335000" Importe="1630.67" ObjetoImp="02">
+      <cfdi:Impuestos><cfdi:Traslados><cfdi:Traslado Base="1630.67" Impuesto="002" TipoFactor="Tasa" TasaOCuota="0.160000" Importe="260.91"/></cfdi:Traslados></cfdi:Impuestos>
+    </cfdi:Concepto>
+    <cfdi:Concepto ClaveProdServ="44121707" Cantidad="6" ClaveUnidad="H87" Unidad="Pieza" Descripcion="Bolígrafos tinta azul, paquete con 12" ValorUnitario="90.593333" Importe="543.56" ObjetoImp="02">
+      <cfdi:Impuestos><cfdi:Traslados><cfdi:Traslado Base="543.56" Impuesto="002" TipoFactor="Tasa" TasaOCuota="0.160000" Importe="86.97"/></cfdi:Traslados></cfdi:Impuestos>
+    </cfdi:Concepto>
+    <cfdi:Concepto ClaveProdServ="44103103" Cantidad="1" ClaveUnidad="H87" Unidad="Pieza" Descripcion="Tóner para impresora láser" ValorUnitario="1449.490000" Importe="1449.49" ObjetoImp="02">
+      <cfdi:Impuestos><cfdi:Traslados><cfdi:Traslado Base="1449.49" Impuesto="002" TipoFactor="Tasa" TasaOCuota="0.160000" Importe="231.92"/></cfdi:Traslados></cfdi:Impuestos>
+    </cfdi:Concepto>
   </cfdi:Conceptos>
   <cfdi:Impuestos TotalImpuestosTrasladados="579.80">
     <cfdi:Traslados><cfdi:Traslado Base="3623.72" Impuesto="002" TipoFactor="Tasa" TasaOCuota="0.160000" Importe="579.80"/></cfdi:Traslados>

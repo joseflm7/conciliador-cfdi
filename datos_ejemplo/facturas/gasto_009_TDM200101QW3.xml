@@ -6,7 +6,12 @@
   <cfdi:Emisor Rfc="TDM200101QW3" Nombre="TRANSPORTES DEMO DEL MAR" RegimenFiscal="601"/>
   <cfdi:Receptor Rfc="EDG190215AB1" Nombre="EMPRESA DEMO DEL GOLFO" UsoCFDI="G03" DomicilioFiscalReceptor="91700" RegimenFiscalReceptor="601"/>
   <cfdi:Conceptos>
-    <cfdi:Concepto ClaveProdServ="01010101" Cantidad="1" ClaveUnidad="E48" Descripcion="Servicio de flete Veracruz–CDMX" ValorUnitario="16195.43" Importe="16195.43" ObjetoImp="02"/>
+    <cfdi:Concepto ClaveProdServ="78101802" Cantidad="1" ClaveUnidad="E48" Unidad="Servicio" Descripcion="Servicio de flete terrestre Veracruz–CDMX" ValorUnitario="14251.980000" Importe="14251.98" ObjetoImp="02">
+      <cfdi:Impuestos><cfdi:Traslados><cfdi:Traslado Base="14251.98" Impuesto="002" TipoFactor="Tasa" TasaOCuota="0.160000" Importe="2280.32"/></cfdi:Traslados></cfdi:Impuestos>
+    </cfdi:Concepto>
+    <cfdi:Concepto ClaveProdServ="84131501" Cantidad="1" ClaveUnidad="E48" Unidad="Servicio" Descripcion="Seguro de mercancía en tránsito" ValorUnitario="1943.450000" Importe="1943.45" ObjetoImp="02">
+      <cfdi:Impuestos><cfdi:Traslados><cfdi:Traslado Base="1943.45" Impuesto="002" TipoFactor="Tasa" TasaOCuota="0.160000" Importe="310.95"/></cfdi:Traslados></cfdi:Impuestos>
+    </cfdi:Concepto>
   </cfdi:Conceptos>
   <cfdi:Impuestos TotalImpuestosTrasladados="2591.27">
     <cfdi:Traslados><cfdi:Traslado Base="16195.43" Impuesto="002" TipoFactor="Tasa" TasaOCuota="0.160000" Importe="2591.27"/></cfdi:Traslados>

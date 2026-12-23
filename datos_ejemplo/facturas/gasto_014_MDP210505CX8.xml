@@ -6,7 +6,12 @@
   <cfdi:Emisor Rfc="MDP210505CX8" Nombre="MANTENIMIENTO DEMO PROFESIONAL" RegimenFiscal="601"/>
   <cfdi:Receptor Rfc="EDG190215AB1" Nombre="EMPRESA DEMO DEL GOLFO" UsoCFDI="G03" DomicilioFiscalReceptor="91700" RegimenFiscalReceptor="601"/>
   <cfdi:Conceptos>
-    <cfdi:Concepto ClaveProdServ="01010101" Cantidad="1" ClaveUnidad="E48" Descripcion="Mantenimiento de montacargas" ValorUnitario="14877.91" Importe="14877.91" ObjetoImp="02"/>
+    <cfdi:Concepto ClaveProdServ="73152108" Cantidad="1" ClaveUnidad="E48" Unidad="Servicio" Descripcion="Mantenimiento preventivo de montacargas" ValorUnitario="10414.540000" Importe="10414.54" ObjetoImp="02">
+      <cfdi:Impuestos><cfdi:Traslados><cfdi:Traslado Base="10414.54" Impuesto="002" TipoFactor="Tasa" TasaOCuota="0.160000" Importe="1666.33"/></cfdi:Traslados></cfdi:Impuestos>
+    </cfdi:Concepto>
+    <cfdi:Concepto ClaveProdServ="24101603" Cantidad="7" ClaveUnidad="H87" Unidad="Pieza" Descripcion="Refacciones para montacargas" ValorUnitario="637.624286" Importe="4463.37" ObjetoImp="02">
+      <cfdi:Impuestos><cfdi:Traslados><cfdi:Traslado Base="4463.37" Impuesto="002" TipoFactor="Tasa" TasaOCuota="0.160000" Importe="714.14"/></cfdi:Traslados></cfdi:Impuestos>
+    </cfdi:Concepto>
   </cfdi:Conceptos>
   <cfdi:Impuestos TotalImpuestosTrasladados="2380.47">
     <cfdi:Traslados><cfdi:Traslado Base="14877.91" Impuesto="002" TipoFactor="Tasa" TasaOCuota="0.160000" Importe="2380.47"/></cfdi:Traslados>
