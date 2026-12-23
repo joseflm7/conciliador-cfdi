@@ -13,12 +13,20 @@ let graficas = [];
 // ---------- Carga de archivos ----------
 function configuraZona(zonaId, inputId, etiquetaId, multiple) {
   const zona = $(zonaId), input = $(inputId), et = $(etiquetaId);
+  const quitar = zona.querySelector('[data-quitar]');
   const actualiza = () => {
     const n = input.files.length;
     et.textContent = n ? (multiple ? `${n} archivo${n > 1 ? 's' : ''} seleccionado${n > 1 ? 's' : ''}` : input.files[0].name) : '';
     zona.classList.toggle('lista', n > 0);
+    quitar.hidden = n === 0;
     $('#btn-analizar').disabled = $('#facturas').files.length === 0;
   };
+  quitar.addEventListener('click', e => {
+    e.stopPropagation();
+    input.value = '';
+    actualiza();
+    $('#error').hidden = true;
+  });
   zona.addEventListener('click', () => input.click());
   zona.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); } });
   input.addEventListener('change', actualiza);

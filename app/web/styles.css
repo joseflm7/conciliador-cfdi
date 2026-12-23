@@ -35,6 +35,8 @@ h3 { font-size: 17px; margin: 0; }
 .zona strong { color: var(--text); }
 .zona em { font-style: normal; color: var(--muted); font-weight: 400; }
 .zona:hover, .zona:focus-visible, .zona.encima { border-color: var(--s1); background: var(--accent-soft); outline: none; }
+.quitar { margin-top: 6px; font: inherit; font-size: .85rem; color: var(--text); background: transparent; border: 1px solid var(--line); border-radius: 8px; padding: 4px 12px; cursor: pointer; }
+.quitar:hover, .quitar:focus-visible { border-color: var(--s1); }
 .zona.lista { border-style: solid; border-color: var(--s1); }
 .elegidos { font-size: 14px; color: var(--s1); font-weight: 600; min-height: 1.2em; }
 .fila-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin-top: 16px; }
